@@ -1,6 +1,10 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { reportesIniciales } from '../data/reportesData';
-import { STORAGE_KEYS } from '../data/contratoDatos';
+import {
+  STORAGE_KEYS,
+  obtenerFechaActual,
+  obtenerHoraActual
+} from '../data/contratoDatos';
 
 const ReporteContext = createContext(null);
 
@@ -150,6 +154,16 @@ export function ReporteProvider({ children }) {
     }
   }, [reportes]);
 
+  const obtenerReportePorId = (id) => {
+    if (!id) return null;
+    return reportes.find((r) => r.id === id) || null;
+  };
+
+  const obtenerReportesDeUsuario = (usuarioId) => {
+    if (!usuarioId) return [];
+    return reportes.filter((r) => r.usuarioReportadoId === usuarioId);
+  };
+
   const crearReporte = ({
     tipo = 'Aviso',
     elementoId,
@@ -182,14 +196,14 @@ export function ReporteProvider({ children }) {
       reportanteId: reportante?.id || 'visitante',
       reportanteNombre: reportante
         ? `${reportante.nombres.split(' ')[0]} ${reportante.apellidos.split(' ')[0]}`
-        : 'Estudiante ULima',
+        : 'Visitante',
       reportanteNombreCompleto: reportante
         ? `${reportante.nombres} ${reportante.apellidos}`
-        : 'Estudiante ULima',
-      reportanteCarrera: reportante?.carrera || 'Ing. de Sistemas',
-      reportanteReputacion: reportante?.reputacion || 4.8,
-      fecha: '04/09/2026',
-      hora: '16:00',
+        : 'Visitante no autenticado',
+      reportanteCarrera: reportante?.carrera || 'Sin sesión activa',
+      reportanteReputacion: reportante?.reputacion ?? null,
+      fecha: obtenerFechaActual(),
+      hora: obtenerHoraActual(),
       estado: 'Nuevo',
       notaBitacora: ''
     };
@@ -202,30 +216,25 @@ export function ReporteProvider({ children }) {
     };
   };
 
-  const obtenerReportePorId = (id) => {
-    return reportes.find((r) => r.id === id) || null;
-  };
-
-  const obtenerReportesDeUsuario = (usuarioId) => {
-    if (!usuarioId) return [];
-    return reportes.filter((r) => r.usuarioReportadoId === usuarioId);
-  };
-
   const iniciarRevision = (reporteId) => {
+    const objetivo = obtenerReportePorId(reporteId);
+    if (!objetivo || objetivo.estado !== 'Nuevo') return;
+
     setReportes((prev) =>
       prev.map((r) =>
-        r.id === reporteId && r.estado === 'Nuevo'
-          ? { ...r, estado: 'En revisión' }
-          : r
+        r.id === reporteId ? { ...r, estado: 'En revisión' } : r
       )
     );
   };
 
   const guardarNotaBitacora = (reporteId, notaBitacora) => {
+    const objetivo = obtenerReportePorId(reporteId);
+    if (!objetivo) {
+      return { ok: false, error: 'No se encontró el reporte.' };
+    }
+
     setReportes((prev) =>
-      prev.map((r) =>
-        r.id === reporteId ? { ...r, notaBitacora } : r
-      )
+      prev.map((r) => (r.id === reporteId ? { ...r, notaBitacora } : r))
     );
     return {
       ok: true,
@@ -234,11 +243,18 @@ export function ReporteProvider({ children }) {
   };
 
   const resolverReporte = (reporteId, { accion, notaBitacora }) => {
+    const objetivo = obtenerReportePorId(reporteId);
+    if (!objetivo) {
+      return { ok: false, error: 'No se encontró el reporte.' };
+    }
+
     const notaFinal =
       (notaBitacora || '').trim() ||
       (accion === 'retirar_aviso'
         ? 'Se retiró el aviso reportado tras verificar el incumplimiento de las normas.'
         : 'Se bloqueó la cuenta del usuario reportado por reincidencia.');
+
+    const fechaHoy = obtenerFechaActual();
 
     setReportes((prev) =>
       prev.map((r) =>
@@ -248,7 +264,7 @@ export function ReporteProvider({ children }) {
               estado: 'Resuelto',
               accionTomada: accion,
               notaBitacora: notaFinal,
-              fechaResolucion: '04/09/2026'
+              fechaResolucion: fechaHoy
             }
           : r
       )
@@ -264,9 +280,16 @@ export function ReporteProvider({ children }) {
   };
 
   const descartarReporte = (reporteId, notaBitacora) => {
+    const objetivo = obtenerReportePorId(reporteId);
+    if (!objetivo) {
+      return { ok: false, error: 'No se encontró el reporte.' };
+    }
+
     const notaFinal =
       (notaBitacora || '').trim() ||
       'Reporte descartado tras revisar las evidencias; no infringe las normas del tablón.';
+
+    const fechaHoy = obtenerFechaActual();
 
     setReportes((prev) =>
       prev.map((r) =>
@@ -276,7 +299,7 @@ export function ReporteProvider({ children }) {
               estado: 'Descartado',
               accionTomada: 'descartado',
               notaBitacora: notaFinal,
-              fechaResolucion: '04/09/2026'
+              fechaResolucion: fechaHoy
             }
           : r
       )

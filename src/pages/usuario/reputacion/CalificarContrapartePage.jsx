@@ -4,10 +4,16 @@ import { useAuth } from '../../../context/AuthContext';
 import { useAviso } from '../../../context/AvisoContext';
 import { useAcuerdo } from '../../../context/AcuerdoContext';
 import { useCalificacion } from '../../../context/CalificacionContext';
-import { formatearPrecio } from '../../../data/contratoDatos';
+import {
+  PLAZO_DIAS_EDICION_CALIFICACION,
+  formatearPrecio,
+  obtenerFechaActual,
+  sumarDiasFecha
+} from '../../../data/contratoDatos';
 import { obtenerPortadaAviso } from '../../../data/imagenesDatos';
 import Estrellas from '../../../components/Estrellas/Estrellas';
 import BadgeEstado from '../../../components/BadgeEstado/BadgeEstado';
+import EstadoVacio from '../../../components/EstadoVacio/EstadoVacio';
 import Notificacion from '../../../components/Notificacion/Notificacion';
 import { ASPECTOS_OPCIONES } from './reputacionUtils';
 import './reputacion.css';
@@ -17,53 +23,76 @@ export default function CalificarContrapartePage() {
   const navigate = useNavigate();
   const { usuarioActual, obtenerUsuarioPorId } = useAuth();
   const { obtenerAvisoPorId } = useAviso();
-  const { obtenerAcuerdoPorId, acuerdos, setAcuerdos } = useAcuerdo();
+  const { obtenerAcuerdoPorId, setAcuerdos } = useAcuerdo();
   const { calificaciones, publicarCalificacion } = useCalificacion();
-
-  const acuerdo =
-    obtenerAcuerdoPorId(id) ||
-    acuerdos.find((a) => a.id === 'A-2201') ||
-    acuerdos[0];
-
-  const esVendedor =
-    !usuarioActual || acuerdo?.vendedorId === usuarioActual.id;
-
-  const contraparteId = esVendedor
-    ? acuerdo?.compradorId || 'u-6'
-    : acuerdo?.vendedorId || 'u-1';
-  const contraparteUsuario = obtenerUsuarioPorId(contraparteId);
-  const contraparteNombre = esVendedor
-    ? acuerdo?.compradorNombre || 'Carla Huamaní Bravo'
-    : acuerdo?.vendedorNombre || 'Rosa María Quispe Ríos';
-  const contraparteCarrera =
-    (esVendedor ? acuerdo?.compradorCarrera : contraparteUsuario?.carrera) ||
-    'Arquitectura';
-  const etiquetaRolContraparte = esVendedor ? 'compradora' : 'vendedor(a)';
-
-  const avisoObj = obtenerAvisoPorId(acuerdo?.avisoId);
-  const portadaUrl = obtenerPortadaAviso(
-    avisoObj || {
-      id: acuerdo?.avisoId || 'av-103',
-      titulo: acuerdo?.avisoTitulo
-    }
-  );
-
-  const calificacionExistente = calificaciones.find(
-    (c) =>
-      c.acuerdoId === acuerdo?.id &&
-      c.emisorId === (usuarioActual?.id || 'u-1')
-  );
 
   const [puntaje, setPuntaje] = useState(5);
   const [aspectos, setAspectos] = useState([
     'Puntualidad',
     'Producto como se describía'
   ]);
-  const [comentario, setComentario] = useState(
-    'Llegó cinco minutos antes al punto acordado y todo salió sin problemas. Totalmente recomendable.'
-  );
+  const [comentario, setComentario] = useState('');
   const [errorPuntaje, setErrorPuntaje] = useState('');
   const [notificacion, setNotificacion] = useState(null);
+
+  const acuerdo = obtenerAcuerdoPorId(id);
+
+  if (!acuerdo || !usuarioActual) {
+    return (
+      <div className="page-container">
+        <EstadoVacio
+          icono="★"
+          titulo="Acuerdo no encontrado"
+          descripcion="Solo puedes calificar acuerdos entregados en los que hayas participado."
+          textoBoton="Ver mis acuerdos"
+          rutaBoton="/acuerdos"
+        />
+      </div>
+    );
+  }
+
+  const esVendedor = acuerdo.vendedorId === usuarioActual.id;
+  const esComprador = acuerdo.compradorId === usuarioActual.id;
+
+  if (!esVendedor && !esComprador) {
+    return (
+      <div className="page-container">
+        <EstadoVacio
+          icono="🔒"
+          titulo="Sin permisos sobre este acuerdo"
+          descripcion="Tu cuenta no forma parte de este acuerdo de entrega."
+          textoBoton="Ver mis acuerdos"
+          rutaBoton="/acuerdos"
+        />
+      </div>
+    );
+  }
+
+  const contraparteId = esVendedor ? acuerdo.compradorId : acuerdo.vendedorId;
+  const contraparteUsuario = obtenerUsuarioPorId(contraparteId);
+  const contraparteNombre = esVendedor
+    ? acuerdo.compradorNombre
+    : acuerdo.vendedorNombre;
+  const contraparteCarrera =
+    (esVendedor ? acuerdo.compradorCarrera : contraparteUsuario?.carrera) || '';
+  const etiquetaRolContraparte = esVendedor ? 'comprador(a)' : 'vendedor(a)';
+
+  const avisoObj = obtenerAvisoPorId(acuerdo.avisoId);
+  const portadaUrl = obtenerPortadaAviso(
+    avisoObj || {
+      id: acuerdo.avisoId,
+      titulo: acuerdo.avisoTitulo
+    }
+  );
+
+  const calificacionExistente = calificaciones.find(
+    (c) => c.acuerdoId === acuerdo.id && c.emisorId === usuarioActual.id
+  );
+
+  const fechaLimiteEdicion = sumarDiasFecha(
+    obtenerFechaActual(),
+    PLAZO_DIAS_EDICION_CALIFICACION
+  );
 
   const toggleAspecto = (asp) => {
     setAspectos((prev) =>
@@ -80,15 +109,12 @@ export default function CalificarContrapartePage() {
     setErrorPuntaje('');
 
     const res = publicarCalificacion({
-      acuerdoId: acuerdo?.id || 'A-2201',
-      avisoId: acuerdo?.avisoId || 'av-103',
-      avisoTitulo:
-        acuerdo?.avisoTitulo || 'Juego de escuadras y escalímetro Faber',
-      emisorId: usuarioActual?.id || 'u-1',
-      emisorNombre: usuarioActual
-        ? `${usuarioActual.nombres} ${usuarioActual.apellidos}`
-        : 'Rosa María Quispe Ríos',
-      emisorCarrera: usuarioActual?.carrera || 'Administración',
+      acuerdoId: acuerdo.id,
+      avisoId: acuerdo.avisoId,
+      avisoTitulo: acuerdo.avisoTitulo,
+      emisorId: usuarioActual.id,
+      emisorNombre: `${usuarioActual.nombres} ${usuarioActual.apellidos}`,
+      emisorCarrera: usuarioActual.carrera,
       receptorId: contraparteId,
       receptorNombre: contraparteNombre,
       receptorCarrera: contraparteCarrera,
@@ -98,13 +124,11 @@ export default function CalificarContrapartePage() {
     });
 
     if (res.ok) {
-      if (acuerdo?.id && setAcuerdos) {
-        setAcuerdos((prev) =>
-          prev.map((a) =>
-            a.id === acuerdo.id ? { ...a, pendienteCalificar: false } : a
-          )
-        );
-      }
+      setAcuerdos((prev) =>
+        prev.map((a) =>
+          a.id === acuerdo.id ? { ...a, pendienteCalificar: false } : a
+        )
+      );
       setNotificacion({
         tipo: 'exito',
         mensaje: res.mensaje
@@ -113,16 +137,14 @@ export default function CalificarContrapartePage() {
     }
   };
 
-  const nombreCorto = contraparteNombre.split(' ')[0];
+  const nombreCorto = (contraparteNombre || '').split(' ')[0];
 
   return (
     <div className="page-container">
       <div className="breadcrumbs">
         <Link to="/acuerdos">Mis acuerdos</Link>
         <span>›</span>
-        <Link to={`/acuerdos/${acuerdo?.id || 'A-2201'}`}>
-          {acuerdo?.id || 'A-2201'}
-        </Link>
+        <Link to={`/acuerdos/${acuerdo.id}`}>{acuerdo.id}</Link>
         <span>›</span>
         <span>Calificar</span>
       </div>
@@ -153,24 +175,25 @@ export default function CalificarContrapartePage() {
               {portadaUrl && (
                 <img
                   src={portadaUrl}
-                  alt={acuerdo?.avisoTitulo || 'Aviso'}
+                  alt={acuerdo.avisoTitulo}
                   className="media-img-cover"
                 />
               )}
             </div>
             <div>
               <strong className="rep-acuerdo-title">
-                {acuerdo?.avisoTitulo ||
-                  'Juego de escuadras y escalímetro Faber'}
+                {acuerdo.avisoTitulo}
               </strong>
               <span className="text-aux rep-acuerdo-meta">
-                Acuerdo {acuerdo?.id || 'A-2201'} · entregado el{' '}
-                {acuerdo?.fechaEncuentro || '01/09/2026'} ·{' '}
-                {acuerdo?.puntoEncuentro || 'Patio del pabellón H'}
+                Acuerdo {acuerdo.id}
+                {acuerdo.fechaEncuentro
+                  ? ` · entregado el ${acuerdo.fechaEncuentro}`
+                  : ''}
+                {acuerdo.puntoEncuentro ? ` · ${acuerdo.puntoEncuentro}` : ''}
               </span>
               <div>
                 <strong className="price-text rep-acuerdo-price">
-                  {formatearPrecio(acuerdo?.montoAcordado || 34)}
+                  {formatearPrecio(acuerdo.montoAcordado)}
                 </strong>{' '}
                 <span className="text-aux">
                   {etiquetaRolContraparte}: {contraparteNombre}
@@ -223,6 +246,7 @@ export default function CalificarContrapartePage() {
               rows={3}
               maxLength={300}
               className="form-textarea"
+              placeholder="Comenta brevemente cómo fue la puntualidad, comunicación y estado del artículo..."
               value={comentario}
               onChange={(e) => setComentario(e.target.value)}
             />
@@ -233,8 +257,11 @@ export default function CalificarContrapartePage() {
 
           <div className="notificacion-banner notif-advertencia rep-deadline-banner">
             <span>
-              <strong>Puedes editar tu calificación hasta el 08/09/2026</strong>{' '}
-              (7 días después de la entrega). Luego queda fija.
+              <strong>
+                Puedes editar tu calificación hasta el {fechaLimiteEdicion}
+              </strong>{' '}
+              ({PLAZO_DIAS_EDICION_CALIFICACION} días después de publicarla).
+              Luego queda fija.
             </span>
           </div>
 
@@ -272,7 +299,7 @@ export default function CalificarContrapartePage() {
           {calificacionExistente ? (
             <div className="card-surface rep-side-card">
               <span className="label-upper rep-side-label">
-                Calificación ya publicada · dentro del plazo
+                Calificación ya publicada
               </span>
               <div className="rep-published-header">
                 <div className="rep-published-stars">
@@ -286,11 +313,13 @@ export default function CalificarContrapartePage() {
               <p className="rep-published-comment">
                 {calificacionExistente.comentario}
               </p>
-              <div className="rep-published-actions">
-                <Link to="/calificaciones" className="btn btn-secondary btn-sm">
-                  Editar hasta el {calificacionExistente.editableHasta || '08/09/2026'}
-                </Link>
-              </div>
+              {calificacionExistente.editableHasta && (
+                <div className="rep-published-actions">
+                  <Link to="/calificaciones" className="btn btn-secondary btn-sm">
+                    Editar hasta el {calificacionExistente.editableHasta}
+                  </Link>
+                </div>
+              )}
             </div>
           ) : (
             <div className="card-surface rep-side-card">

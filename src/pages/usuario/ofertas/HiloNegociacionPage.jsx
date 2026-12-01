@@ -7,8 +7,11 @@ import { useAcuerdo } from '../../../context/AcuerdoContext';
 import { formatearPrecio } from '../../../data/contratoDatos';
 import { obtenerPortadaAviso } from '../../../data/imagenesDatos';
 import BadgeEstado from '../../../components/BadgeEstado/BadgeEstado';
+import EstadoVacio from '../../../components/EstadoVacio/EstadoVacio';
 import Notificacion from '../../../components/Notificacion/Notificacion';
 import ModalOferta from '../../../components/Modales/ModalOferta';
+import BarraAccionesHilo from './BarraAccionesHilo';
+import PanelLateralNegociacion from './PanelLateralNegociacion';
 import {
   obtenerMovimientosHilo,
   obtenerInicialesComprador
@@ -33,12 +36,21 @@ export default function HiloNegociacionPage() {
   const [modalAbierto, setModalAbierto] = useState(false);
   const [notificacion, setNotificacion] = useState(null);
 
-  const oferta =
-    obtenerOfertaPorId(id) ||
-    ofertas.find((o) => o.id === 'of-302') ||
-    ofertas[0];
+  const oferta = obtenerOfertaPorId(id);
 
-  if (!oferta) return null;
+  if (!oferta) {
+    return (
+      <div className="page-container">
+        <EstadoVacio
+          icono="💬"
+          titulo="Negociación no encontrada"
+          descripcion="La oferta que intentas consultar no existe o fue retirada."
+          textoBoton="Volver a ofertas"
+          rutaBoton="/ofertas"
+        />
+      </div>
+    );
+  }
 
   const esVendedor = usuarioActual?.id === oferta.vendedorId;
   const esComprador = usuarioActual?.id === oferta.compradorId;
@@ -65,9 +77,7 @@ export default function HiloNegociacionPage() {
   const inicialesVendedor = obtenerInicialesComprador(oferta.vendedorNombre);
   const inicialesComprador = obtenerInicialesComprador(oferta.compradorNombre);
 
-  const handleAceptarComoVendedor = () => {
-    if (!esVendedor) return;
-
+  const cerrarAcuerdoConMonto = (montoFinal) => {
     const otrasRechazadas = ofertas.filter(
       (o) =>
         o.id !== oferta.id &&
@@ -75,42 +85,30 @@ export default function HiloNegociacionPage() {
         (o.estado === 'Enviada' || o.estado === 'Contraofertada')
     ).length;
 
-    const ofertaConMontoFinal = { ...oferta, monto: ultimaCompradorMonto };
-    const resAcuerdo = crearAcuerdoDesdeOferta(ofertaConMontoFinal, {
+    const ofertaConMonto = { ...oferta, monto: montoFinal };
+    const resAcuerdo = crearAcuerdoDesdeOferta(ofertaConMonto, {
       otrasOfertasRechazadas: otrasRechazadas
     });
-    const codigoAcuerdo = resAcuerdo.ok
-      ? resAcuerdo.acuerdo.id
-      : oferta.acuerdoId || 'A-2314';
 
-    const res = aceptarOferta(oferta.id, codigoAcuerdo, ultimaCompradorMonto);
+    if (!resAcuerdo.ok) {
+      setNotificacion({ tipo: 'error', mensaje: resAcuerdo.error });
+      return;
+    }
+
+    const res = aceptarOferta(oferta.id, resAcuerdo.acuerdo.id, montoFinal);
     if (res.ok) {
       navigate(`/acuerdo-generado/${res.acuerdoId}`);
     }
   };
 
+  const handleAceptarComoVendedor = () => {
+    if (!esVendedor) return;
+    cerrarAcuerdoConMonto(ultimaCompradorMonto);
+  };
+
   const handleAceptarContraofertaComoComprador = () => {
     if (!esComprador || !contraofertaVigente) return;
-
-    const otrasRechazadas = ofertas.filter(
-      (o) =>
-        o.id !== oferta.id &&
-        o.avisoId === oferta.avisoId &&
-        (o.estado === 'Enviada' || o.estado === 'Contraofertada')
-    ).length;
-
-    const ofertaConContraoferta = { ...oferta, monto: contraofertaVigente };
-    const resAcuerdo = crearAcuerdoDesdeOferta(ofertaConContraoferta, {
-      otrasOfertasRechazadas: otrasRechazadas
-    });
-    const codigoAcuerdo = resAcuerdo.ok
-      ? resAcuerdo.acuerdo.id
-      : oferta.acuerdoId || 'A-2314';
-
-    const res = aceptarOferta(oferta.id, codigoAcuerdo, contraofertaVigente);
-    if (res.ok) {
-      navigate(`/acuerdo-generado/${res.acuerdoId}`);
-    }
+    cerrarAcuerdoConMonto(contraofertaVigente);
   };
 
   const handleRechazar = () => {
@@ -279,254 +277,49 @@ export default function HiloNegociacionPage() {
                       <p className="of-timeline-msg">«{mov.mensaje}»</p>
                     )}
 
-                    {esUltimo && oferta.fechaVencimiento && (
-                      <span className="text-aux of-timeline-expiry">
-                        La contraoferta vence el {oferta.fechaVencimiento}.
-                      </span>
-                    )}
+                    {esUltimo &&
+                      oferta.fechaVencimiento &&
+                      (oferta.estado === 'Enviada' ||
+                        oferta.estado === 'Contraofertada') && (
+                        <span className="text-aux of-timeline-expiry">
+                          Vence sin respuesta el {oferta.fechaVencimiento}.
+                        </span>
+                      )}
                   </div>
                 </div>
               );
             })}
           </div>
 
-          <div className="of-thread-actions-bar">
-            {oferta.estado === 'Aceptada' ? (
-              <>
-                <span className="text-aux">
-                  Trato cerrado. Se generó el acuerdo{' '}
-                  <strong>{oferta.acuerdoId || 'A-2201'}</strong>.
-                </span>
-                <div className="of-thread-actions-btns">
-                  <button
-                    type="button"
-                    className="btn btn-success btn-sm"
-                    onClick={() =>
-                      navigate(`/acuerdos/${oferta.acuerdoId || 'A-2201'}`)
-                    }
-                  >
-                    Ir al acuerdo
-                  </button>
-                </div>
-              </>
-            ) : oferta.estado === 'Rechazada' || oferta.estado === 'Vencida' ? (
-              <span className="text-aux">
-                Esta negociación está cerrada ({oferta.estado.toLowerCase()}).
-              </span>
-            ) : esVendedor ? (
-              <>
-                <span className="text-aux">
-                  {oferta.estado === 'Contraofertada' &&
-                  ultimoMovimiento?.rolAutor === 'vendedor'
-                    ? `Tu contraoferta de ${formatearPrecio(
-                        contraofertaVigente
-                      )} está vigente. También puedes aceptar los ${formatearPrecio(
-                        ultimaCompradorMonto
-                      )} del comprador.`
-                    : `Acciones disponibles como vendedor sobre la propuesta de ${formatearPrecio(
-                        ultimaCompradorMonto
-                      )}.`}
-                </span>
-
-                <div className="of-thread-actions-btns">
-                  <button
-                    type="button"
-                    className="btn btn-success btn-sm"
-                    onClick={handleAceptarComoVendedor}
-                  >
-                    Aceptar {formatearPrecio(ultimaCompradorMonto)}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => setModalAbierto(true)}
-                  >
-                    {oferta.estado === 'Contraofertada'
-                      ? 'Nueva contraoferta'
-                      : 'Contraofertar'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm of-btn-danger-text"
-                    onClick={handleRechazar}
-                  >
-                    Rechazar
-                  </button>
-                </div>
-              </>
-            ) : esComprador ? (
-              oferta.estado === 'Enviada' ? (
-                <>
-                  <span className="text-aux">
-                    Enviaste una oferta de{' '}
-                    <strong>{formatearPrecio(ultimaCompradorMonto)}</strong>.
-                    Esperando respuesta del vendedor ({oferta.vendedorNombre}).
-                  </span>
-                  <div className="of-thread-actions-btns">
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm of-btn-danger-text"
-                      onClick={handleRetirarComoComprador}
-                    >
-                      Retirar oferta
-                    </button>
-                  </div>
-                </>
-              ) : ultimoMovimiento?.rolAutor === 'vendedor' &&
-                contraofertaVigente ? (
-                <>
-                  <span className="text-aux">
-                    El vendedor propone cerrar en{' '}
-                    <strong>{formatearPrecio(contraofertaVigente)}</strong>.
-                    Puedes aceptar su contraoferta o enviar otra propuesta.
-                  </span>
-                  <div className="of-thread-actions-btns">
-                    <button
-                      type="button"
-                      className="btn btn-success btn-sm"
-                      onClick={handleAceptarContraofertaComoComprador}
-                    >
-                      Aceptar contraoferta (
-                      {formatearPrecio(contraofertaVigente)})
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => setModalAbierto(true)}
-                    >
-                      Enviar nueva propuesta
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm of-btn-danger-text"
-                      onClick={handleRechazar}
-                    >
-                      Rechazar
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <span className="text-aux">
-                  Enviaste una propuesta de{' '}
-                  <strong>{formatearPrecio(ultimaCompradorMonto)}</strong>.
-                  Esperando respuesta de {oferta.vendedorNombre}.
-                </span>
-              )
-            ) : (
-              <span className="text-aux">
-                Solo el comprador y el vendedor de este aviso pueden intervenir
-                en la negociación.
-              </span>
-            )}
-          </div>
+          <BarraAccionesHilo
+            oferta={oferta}
+            esVendedor={esVendedor}
+            esComprador={esComprador}
+            ultimoMovimiento={ultimoMovimiento}
+            ultimaCompradorMonto={ultimaCompradorMonto}
+            contraofertaVigente={contraofertaVigente}
+            onAceptarVendedor={handleAceptarComoVendedor}
+            onAceptarContraofertaComprador={handleAceptarContraofertaComoComprador}
+            onAbrirModalPropuesta={() => setModalAbierto(true)}
+            onRechazar={handleRechazar}
+            onRetirarComprador={handleRetirarComoComprador}
+            onIrAcuerdo={() =>
+              oferta.acuerdoId && navigate(`/acuerdos/${oferta.acuerdoId}`)
+            }
+          />
         </div>
 
-        <div className="of-thread-side">
-          <div className="card-surface of-side-card">
-            <span className="label-upper of-side-label">
-              Aviso en negociación
-            </span>
-            <div className="striped-placeholder of-side-aviso-banner">
-              {portadaAviso ? (
-                <img
-                  src={portadaAviso}
-                  alt={oferta.avisoTitulo}
-                  className="media-img-cover"
-                />
-              ) : (
-                <span>Sin fotografía</span>
-              )}
-            </div>
-            <strong className="of-side-aviso-title">
-              {oferta.avisoTitulo}
-            </strong>
-            <div className="price-text of-side-aviso-price">
-              {formatearPrecio(oferta.precioPedido)}
-            </div>
-            <span className="text-aux">
-              Mínimo aceptado {formatearPrecio(oferta.montoMinimo)} · Publicado
-            </span>
-          </div>
-
-          <div className="card-surface of-side-card">
-            <span className="label-upper of-side-label">
-              {esVendedor ? 'Comprador interesado' : 'Vendedor del aviso'}
-            </span>
-            <div className="of-counterpart-row">
-              <div className="of-counterpart-avatar">
-                {contraparteUsuario?.fotoPerfil ? (
-                  <img
-                    src={contraparteUsuario.fotoPerfil}
-                    alt={contraparteNombre}
-                    className="media-img-cover"
-                  />
-                ) : (
-                  inicialesContraparte
-                )}
-              </div>
-              <div>
-                <strong className="of-counterpart-name">
-                  {contraparteNombre}
-                </strong>
-                <span className="text-aux">
-                  {contraparteUsuario?.carrera ||
-                    oferta.compradorCarrera ||
-                    'Administración'}{' '}
-                  ·{' '}
-                  {contraparteUsuario?.reputacion ||
-                    oferta.compradorReputacion ||
-                    4.8}{' '}
-                  ★ · {contraparteUsuario?.acuerdosCerrados || 5} acuerdos
-                </span>
-              </div>
-            </div>
-            <Link
-              to={`/vendedor/${
-                esVendedor ? oferta.compradorId : oferta.vendedorId
-              }`}
-              className="of-counterpart-link"
-            >
-              Ver perfil público
-            </Link>
-          </div>
-
-          <div className="card-surface of-side-card">
-            <span className="label-upper of-side-label--lg">
-              Resumen de montos
-            </span>
-
-            <div className="of-summary-row">
-              <span className="text-aux">Precio pedido</span>
-              <strong className="price-text">
-                {formatearPrecio(oferta.precioPedido)}
-              </strong>
-            </div>
-            <div className="of-summary-row">
-              <span className="text-aux">Primera oferta</span>
-              <strong className="price-text">
-                {formatearPrecio(primeraOfertaMonto)}
-              </strong>
-            </div>
-            <div className="of-summary-row of-summary-row--divider">
-              <span className="text-aux">Última del comprador</span>
-              <strong className="price-text">
-                {formatearPrecio(ultimaCompradorMonto)}
-              </strong>
-            </div>
-            {contraofertaVigente && (
-              <div className="of-summary-row--highlight">
-                <span className="text-aux">
-                  {esVendedor
-                    ? 'Tu contraoferta vigente'
-                    : 'Contraoferta del vendedor'}
-                </span>
-                <strong className="of-summary-counter-value">
-                  {formatearPrecio(contraofertaVigente)}
-                </strong>
-              </div>
-            )}
-          </div>
-        </div>
+        <PanelLateralNegociacion
+          oferta={oferta}
+          esVendedor={esVendedor}
+          portadaAviso={portadaAviso}
+          contraparteUsuario={contraparteUsuario}
+          contraparteNombre={contraparteNombre}
+          inicialesContraparte={inicialesContraparte}
+          primeraOfertaMonto={primeraOfertaMonto}
+          ultimaCompradorMonto={ultimaCompradorMonto}
+          contraofertaVigente={contraofertaVigente}
+        />
       </div>
 
       <ModalOferta

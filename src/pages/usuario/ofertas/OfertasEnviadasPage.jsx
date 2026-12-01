@@ -189,13 +189,11 @@ export default function OfertasEnviadasPage() {
                       </button>
                     )}
 
-                    {of.estado === 'Aceptada' && (
+                    {of.estado === 'Aceptada' && of.acuerdoId && (
                       <button
                         type="button"
                         className="btn btn-success btn-sm"
-                        onClick={() =>
-                          navigate(`/acuerdos/${of.acuerdoId || 'A-2109'}`)
-                        }
+                        onClick={() => navigate(`/acuerdos/${of.acuerdoId}`)}
                       >
                         Ir al acuerdo
                       </button>

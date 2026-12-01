@@ -14,8 +14,8 @@ const MOTIVOS_REPORTE = [
 export default function ModalReporte({
   abierto,
   onClose,
-  tituloElemento = 'Cálculo de una variable — Stewart, 8.ª ed.',
-  subtituloElemento = 'Publicado por Rosa María Quispe Ríos · 18/08/2026',
+  tituloElemento = '',
+  subtituloElemento = '',
   onEnviarReporte
 }) {
   const [motivo, setMotivo] = useState('');
@@ -32,6 +32,8 @@ export default function ModalReporte({
     }
     setError('');
     onEnviarReporte && onEnviarReporte({ motivo, descripcion: descripcion.trim() });
+    setMotivo('');
+    setDescripcion('');
   };
 
   const thumbUrl = obtenerImagenPorCategoria('Libros de texto', tituloElemento);
@@ -40,25 +42,29 @@ export default function ModalReporte({
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3 className="modal-title">Reportar este aviso</h3>
+          <h3 className="modal-title">Enviar reporte</h3>
           <button type="button" className="modal-close-btn" onClick={onClose}>
             ✕
           </button>
         </div>
 
-        <div className="modal-item-preview">
-          <div className="modal-preview-thumb striped-placeholder">
-            <img
-              src={thumbUrl}
-              alt={tituloElemento}
-              className="media-img-cover"
-            />
+        {tituloElemento && (
+          <div className="modal-item-preview">
+            <div className="modal-preview-thumb striped-placeholder">
+              <img
+                src={thumbUrl}
+                alt={tituloElemento}
+                className="media-img-cover"
+              />
+            </div>
+            <div>
+              <strong>{tituloElemento}</strong>
+              {subtituloElemento && (
+                <div className="text-aux">{subtituloElemento}</div>
+              )}
+            </div>
           </div>
-          <div>
-            <strong>{tituloElemento}</strong>
-            <div className="text-aux">{subtituloElemento}</div>
-          </div>
-        </div>
+        )}
 
         {error && (
           <div className="notificacion-banner notif-error">

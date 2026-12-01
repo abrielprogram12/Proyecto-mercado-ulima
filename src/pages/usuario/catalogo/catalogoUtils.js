@@ -1,3 +1,4 @@
+import { parsearFechaDDMMYYYY } from '../../../data/contratoDatos';
 
 export const ITEMS_POR_PAGINA_CATALOGO = 12;
 
@@ -73,6 +74,12 @@ export function filtrarYOrdenarCatalogo(
     resultado.sort((a, b) => Number(a.precio) - Number(b.precio));
   } else if (orden === 'precio_desc') {
     resultado.sort((a, b) => Number(b.precio) - Number(a.precio));
+  } else {
+    resultado.sort((a, b) => {
+      const fechaA = parsearFechaDDMMYYYY(a.fechaPublicacion)?.getTime() || 0;
+      const fechaB = parsearFechaDDMMYYYY(b.fechaPublicacion)?.getTime() || 0;
+      return fechaB - fechaA;
+    });
   }
   return resultado;
 }
@@ -103,44 +110,4 @@ export function construirChipsActivos(filtros = {}, busquedaTexto = '') {
     });
   }
   return chips;
-}
-
-export function crearObjetoNuevaOferta({
-  aviso,
-  usuarioActual,
-  usuarioId,
-  monto,
-  mensaje
-}) {
-  return {
-    id: `of-${Date.now()}`,
-    avisoId: aviso.id,
-    avisoTitulo: aviso.titulo,
-    precioPedido: aviso.precio,
-    montoMinimo: aviso.montoMinimo,
-    vendedorId: aviso.vendedorId,
-    vendedorNombre: aviso.vendedorNombre,
-    compradorId: usuarioId,
-    compradorNombre: usuarioActual
-      ? `${usuarioActual.nombres} ${usuarioActual.apellidos}`
-      : 'Diego Alonso Vargas Huamán',
-    compradorCarrera: usuarioActual?.carrera || 'Ing. de Sistemas',
-    compradorReputacion: usuarioActual?.reputacion || 4.6,
-    monto: Number(monto),
-    mensaje: mensaje || '¿Podemos coordinar la entrega en el campus?',
-    estado: 'Enviada',
-    fecha: '17/10/2026',
-    movimientos: [
-      {
-        id: `m-${Date.now()}`,
-        autorId: usuarioId,
-        autorNombre: usuarioActual?.nombres || 'Comprador',
-        rolAutor: 'comprador',
-        tipo: 'Oferta enviada',
-        monto: Number(monto),
-        mensaje: mensaje || '',
-        fechaHora: '17/10/2026 · 10:00'
-      }
-    ]
-  };
 }

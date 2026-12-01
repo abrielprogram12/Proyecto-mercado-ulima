@@ -1,8 +1,47 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { ofertasIniciales } from '../data/ofertasData';
-import { STORAGE_KEYS, formatearPrecio } from '../data/contratoDatos';
+import {
+  STORAGE_KEYS,
+  PLAZO_DIAS_OFERTA,
+  formatearPrecio,
+  obtenerFechaActual,
+  obtenerFechaHoraActual,
+  sumarDiasFecha,
+  calcularDiasDesde
+} from '../data/contratoDatos';
 
 const OfertaContext = createContext(null);
+
+export function evaluarVencimientoOferta(oferta) {
+  if (!oferta) return oferta;
+  const esActiva =
+    oferta.estado === 'Enviada' || oferta.estado === 'Contraofertada';
+  if (!esActiva) return oferta;
+
+  const movimientos = Array.isArray(oferta.movimientos) ? oferta.movimientos : [];
+  const ultimoMov = movimientos[movimientos.length - 1];
+  const fechaReferencia = ultimoMov?.fechaHora || oferta.fecha;
+  const fechaVencimiento = sumarDiasFecha(fechaReferencia, PLAZO_DIAS_OFERTA);
+  const diasTranscurridos = calcularDiasDesde(fechaReferencia);
+
+  if (diasTranscurridos > PLAZO_DIAS_OFERTA) {
+    return {
+      ...oferta,
+      estado: 'Vencida',
+      fechaVencimiento,
+      mensaje: `venció por falta de respuesta a los ${PLAZO_DIAS_OFERTA} días`
+    };
+  }
+
+  return {
+    ...oferta,
+    fechaVencimiento
+  };
+}
+
+function normalizarListaOfertas(lista = []) {
+  return lista.map(evaluarVencimientoOferta);
+}
 
 export function OfertaProvider({ children }) {
   const [ofertas, setOfertas] = useState(() => {
@@ -10,12 +49,14 @@ export function OfertaProvider({ children }) {
       const guardado = localStorage.getItem(STORAGE_KEYS.OFERTAS);
       if (guardado) {
         const parsed = JSON.parse(guardado);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return normalizarListaOfertas(parsed);
+        }
       }
     } catch (err) {
       console.error('Error leyendo ofertas de localStorage:', err);
     }
-    return ofertasIniciales;
+    return normalizarListaOfertas(ofertasIniciales);
   });
 
   useEffect(() => {
@@ -26,11 +67,14 @@ export function OfertaProvider({ children }) {
     }
   }, [ofertas]);
 
-  const obtenerOfertaPorId = (id) => ofertas.find((o) => o.id === id) || null;
+  const obtenerOfertaPorId = (id) => {
+    if (!id) return null;
+    return ofertas.find((o) => o.id === id) || null;
+  };
 
   const enviarOferta = ({ aviso, comprador, monto, mensaje }) => {
-    if (!aviso || !comprador) {
-      return { ok: false, error: 'Datos incompletos para enviar la oferta.' };
+    if (!aviso || !comprador?.id) {
+      return { ok: false, error: 'Debes iniciar sesión para enviar una oferta.' };
     }
 
     if (aviso.vendedorId === comprador.id) {
@@ -62,6 +106,10 @@ export function OfertaProvider({ children }) {
       };
     }
 
+    const fechaHoy = obtenerFechaActual();
+    const fechaHoraActual = obtenerFechaHoraActual();
+    const fechaVencimiento = sumarDiasFecha(fechaHoy, PLAZO_DIAS_OFERTA);
+
     const nueva = {
       id: `of-${Date.now()}`,
       avisoId: aviso.id,
@@ -72,12 +120,13 @@ export function OfertaProvider({ children }) {
       vendedorNombre: aviso.vendedorNombre,
       compradorId: comprador.id,
       compradorNombre: `${comprador.nombres} ${comprador.apellidos}`,
-      compradorCarrera: comprador.carrera,
-      compradorReputacion: comprador.reputacion || 4.8,
+      compradorCarrera: comprador.carrera || '',
+      compradorReputacion: comprador.reputacion ?? 5.0,
       monto: montoNum,
       mensaje: mensaje || 'Oferta enviada al vendedor',
       estado: 'Enviada',
-      fecha: '04/09/2026',
+      fecha: fechaHoy,
+      fechaVencimiento,
       movimientos: [
         {
           id: `m-${Date.now()}`,
@@ -88,7 +137,7 @@ export function OfertaProvider({ children }) {
           monto: montoNum,
           notaMonto: `sobre ${formatearPrecio(aviso.precio)} pedidos`,
           mensaje: mensaje || '',
-          fechaHora: '04/09/2026 · 10:30'
+          fechaHora: fechaHoraActual
         }
       ]
     };
@@ -112,7 +161,11 @@ export function OfertaProvider({ children }) {
         ? Number(montoFinalAcordado)
         : Number(objetivo.monto);
 
-    const codigoAcuerdo = codigoAcuerdoExterno || objetivo.acuerdoId || 'A-2314';
+    const codigoAcuerdo = codigoAcuerdoExterno || objetivo.acuerdoId || null;
+    if (!codigoAcuerdo) {
+      return { ok: false, error: 'No se pudo asociar un código de acuerdo válido.' };
+    }
+
     const otrasRechazadas = ofertas.filter(
       (o) =>
         o.id !== ofertaId &&
@@ -120,17 +173,17 @@ export function OfertaProvider({ children }) {
         (o.estado === 'Enviada' || o.estado === 'Contraofertada')
     ).length;
 
+    const ofertaAceptada = {
+      ...objetivo,
+      monto: montoCerrado,
+      estado: 'Aceptada',
+      acuerdoId: codigoAcuerdo,
+      mensaje: `aceptada por ${formatearPrecio(montoCerrado)}`
+    };
+
     setOfertas((prev) =>
       prev.map((o) => {
-        if (o.id === ofertaId) {
-          return {
-            ...o,
-            monto: montoCerrado,
-            estado: 'Aceptada',
-            acuerdoId: codigoAcuerdo,
-            mensaje: `aceptada por ${formatearPrecio(montoCerrado)}`
-          };
-        }
+        if (o.id === ofertaId) return ofertaAceptada;
         if (
           o.avisoId === objetivo.avisoId &&
           (o.estado === 'Enviada' || o.estado === 'Contraofertada')
@@ -148,70 +201,89 @@ export function OfertaProvider({ children }) {
     return {
       ok: true,
       acuerdoId: codigoAcuerdo,
-      oferta: {
-        ...objetivo,
-        monto: montoCerrado,
-        estado: 'Aceptada',
-        acuerdoId: codigoAcuerdo
-      },
+      oferta: ofertaAceptada,
       otrasOfertasRechazadas: otrasRechazadas,
       mensaje: `Oferta aceptada. Se generó el acuerdo ${codigoAcuerdo}.`
     };
   };
 
   const rechazarOferta = (ofertaId) => {
+    const objetivo = obtenerOfertaPorId(ofertaId);
+    if (!objetivo) {
+      return { ok: false, error: 'No se encontró la oferta a rechazar.' };
+    }
+
+    const ofertaRechazada = { ...objetivo, estado: 'Rechazada' };
     setOfertas((prev) =>
-      prev.map((o) => (o.id === ofertaId ? { ...o, estado: 'Rechazada' } : o))
+      prev.map((o) => (o.id === ofertaId ? ofertaRechazada : o))
     );
+
     return {
       ok: true,
+      oferta: ofertaRechazada,
       mensaje: 'La negociación fue rechazada y se notificó a la contraparte.'
     };
   };
 
   const enviarContraoferta = (
     ofertaId,
-    { monto, mensaje, autorNombre = 'Vendedor', rolAutor = 'vendedor' }
+    { monto, mensaje, autorNombre, rolAutor = 'vendedor' }
   ) => {
+    const objetivo = obtenerOfertaPorId(ofertaId);
+    if (!objetivo) {
+      return { ok: false, error: 'No se encontró la negociación.' };
+    }
+
     const montoNum = Number(monto || 0);
-    setOfertas((prev) =>
-      prev.map((o) => {
-        if (o.id !== ofertaId) return o;
-        const nuevoMov = {
-          id: `m-${Date.now()}`,
-          autorId: rolAutor === 'vendedor' ? o.vendedorId : o.compradorId,
-          autorNombre,
-          rolAutor,
-          tipo: 'Contraoferta',
-          monto: montoNum,
-          notaMonto:
-            rolAutor === 'vendedor'
-              ? `propuesta del vendedor sobre ${formatearPrecio(o.precioPedido)}`
-              : `nueva propuesta del comprador`,
-          mensaje: mensaje || '',
-          fechaHora: '04/09/2026 · 12:40'
-        };
-        if (rolAutor === 'comprador') {
-          return {
-            ...o,
+    const fechaHoy = obtenerFechaActual();
+    const fechaHoraActual = obtenerFechaHoraActual();
+    const fechaVencimiento = sumarDiasFecha(fechaHoy, PLAZO_DIAS_OFERTA);
+
+    const nombreAutorFinal =
+      autorNombre ||
+      (rolAutor === 'vendedor' ? objetivo.vendedorNombre : objetivo.compradorNombre);
+
+    const nuevoMov = {
+      id: `m-${Date.now()}`,
+      autorId: rolAutor === 'vendedor' ? objetivo.vendedorId : objetivo.compradorId,
+      autorNombre: nombreAutorFinal,
+      rolAutor,
+      tipo: 'Contraoferta',
+      monto: montoNum,
+      notaMonto:
+        rolAutor === 'vendedor'
+          ? `propuesta del vendedor sobre ${formatearPrecio(objetivo.precioPedido)}`
+          : 'nueva propuesta del comprador',
+      mensaje: mensaje || '',
+      fechaHora: fechaHoraActual
+    };
+
+    const ofertaActualizada =
+      rolAutor === 'comprador'
+        ? {
+            ...objetivo,
             estado: 'Contraofertada',
             monto: montoNum,
+            fechaVencimiento,
             mensaje: `nueva propuesta de ${formatearPrecio(montoNum)} enviada`,
-            movimientos: [...(o.movimientos || []), nuevoMov]
+            movimientos: [...(objetivo.movimientos || []), nuevoMov]
+          }
+        : {
+            ...objetivo,
+            estado: 'Contraofertada',
+            montoContraoferta: montoNum,
+            fechaVencimiento,
+            mensaje: `contraoferta de ${formatearPrecio(montoNum)} pendiente`,
+            movimientos: [...(objetivo.movimientos || []), nuevoMov]
           };
-        }
-        return {
-          ...o,
-          estado: 'Contraofertada',
-          montoContraoferta: montoNum,
-          mensaje: `contraoferta de ${formatearPrecio(montoNum)} pendiente`,
-          movimientos: [...(o.movimientos || []), nuevoMov]
-        };
-      })
+
+    setOfertas((prev) =>
+      prev.map((o) => (o.id === ofertaId ? ofertaActualizada : o))
     );
 
     return {
       ok: true,
+      oferta: ofertaActualizada,
       mensaje:
         rolAutor === 'comprador'
           ? `Éxito. Se envió tu nueva propuesta de ${formatearPrecio(montoNum)} al vendedor.`

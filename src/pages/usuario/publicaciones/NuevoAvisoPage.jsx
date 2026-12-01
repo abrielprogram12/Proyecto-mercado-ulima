@@ -1,22 +1,29 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useAviso } from '../../../context/AvisoContext';
 import {
-  CATEGORIAS,
-  CURSOS_DESTACADOS,
-  CONDICIONES_ARTICULO
-} from '../../../data/contratoDatos';
-import {
   leerArchivoImagen,
   obtenerFotosEnriquecidasAviso
 } from '../../../data/imagenesDatos';
+import EstadoVacio from '../../../components/EstadoVacio/EstadoVacio';
 import Notificacion from '../../../components/Notificacion/Notificacion';
-import {
-  FOTOS_INICIALES_FORMULARIO,
-  validarFormularioAviso
-} from './publicacionesUtils';
+import SeccionDatosArticulo from './SeccionDatosArticulo';
+import SeccionFotosYPrecio from './SeccionFotosYPrecio';
+import { validarFormularioAviso } from './publicacionesUtils';
 import './publicaciones.css';
+
+const FORMULARIO_VACIO = {
+  titulo: '',
+  categoria: 'Libros de texto',
+  curso: 'Cálculo I',
+  condicion: 'Muy buen estado',
+  descripcion: '',
+  precio: '',
+  aceptaOfertas: true,
+  montoMinimo: '',
+  fotos: []
+};
 
 export default function NuevoAvisoPage() {
   const { id } = useParams();
@@ -24,50 +31,50 @@ export default function NuevoAvisoPage() {
   const navigate = useNavigate();
   const { usuarioActual } = useAuth();
   const { obtenerAvisoPorId, crearAviso, editarAviso } = useAviso();
-  const inputFotosRef = useRef(null);
 
-  const [formData, setFormData] = useState({
-    titulo: 'Cálculo de una variable — Stewart, 8.ª ed.',
-    categoria: 'Libros de texto',
-    curso: 'Cálculo I',
-    condicion: 'Muy buen estado',
-    descripcion:
-      'Usado un ciclo en Cálculo I con el profesor Mendoza. Tapa firme, sin hojas sueltas, algunas anotaciones a lápiz en los capítulos 3 y 4. Incluye el separador original y la tabla de derivadas que reparten en clase.',
-    precio: '95.00',
-    aceptaOfertas: true,
-    montoMinimo: '70.00',
-    fotos: FOTOS_INICIALES_FORMULARIO.map((f) => ({
-      ...f,
-      url: null
-    }))
-  });
+  const avisoOriginal = esModoEdicion ? obtenerAvisoPorId(id) : null;
 
+  const [formData, setFormData] = useState(FORMULARIO_VACIO);
   const [errores, setErrores] = useState({});
   const [notificacion, setNotificacion] = useState(null);
 
   useEffect(() => {
-    if (esModoEdicion) {
-      const encontrado = obtenerAvisoPorId(id);
-      if (encontrado) {
-        const enriquecidas = obtenerFotosEnriquecidasAviso(encontrado);
-        setFormData({
-          titulo: encontrado.titulo || '',
-          categoria: encontrado.categoria || 'Libros de texto',
-          curso: encontrado.curso || 'Cálculo I',
-          condicion: encontrado.condicion || 'Muy buen estado',
-          descripcion: encontrado.descripcion || '',
-          precio: String(encontrado.precio || ''),
-          aceptaOfertas: Boolean(encontrado.aceptaOfertas),
-          montoMinimo: String(
-            encontrado.montoMinimo || encontrado.precio || ''
-          ),
-          fotos: Array.isArray(encontrado.fotos) && encontrado.fotos.length > 0
+    if (esModoEdicion && avisoOriginal) {
+      const enriquecidas = obtenerFotosEnriquecidasAviso(avisoOriginal);
+      setFormData({
+        titulo: avisoOriginal.titulo || '',
+        categoria: avisoOriginal.categoria || 'Libros de texto',
+        curso: avisoOriginal.curso || 'Cálculo I',
+        condicion: avisoOriginal.condicion || 'Muy buen estado',
+        descripcion: avisoOriginal.descripcion || '',
+        precio: String(avisoOriginal.precio ?? ''),
+        aceptaOfertas: Boolean(avisoOriginal.aceptaOfertas),
+        montoMinimo: String(
+          avisoOriginal.montoMinimo ?? avisoOriginal.precio ?? ''
+        ),
+        fotos:
+          Array.isArray(avisoOriginal.fotos) && avisoOriginal.fotos.length > 0
             ? enriquecidas
             : []
-        });
-      }
+      });
+    } else if (!esModoEdicion) {
+      setFormData(FORMULARIO_VACIO);
     }
-  }, [id, esModoEdicion]);
+  }, [id, esModoEdicion, avisoOriginal?.id]);
+
+  if (esModoEdicion && !avisoOriginal) {
+    return (
+      <div className="page-container">
+        <EstadoVacio
+          icono="📚"
+          titulo="Aviso no encontrado"
+          descripcion="No existe la publicación que intentas editar."
+          textoBoton="Volver a mis publicaciones"
+          rutaBoton="/mis-publicaciones"
+        />
+      </div>
+    );
+  }
 
   const handleChange = (campo, valor) => {
     const actualizado = { ...formData, [campo]: valor };
@@ -112,13 +119,12 @@ export default function NuevoAvisoPage() {
     }
 
     if (nuevas.length > 0) {
-      const fotosConImagenReal = formData.fotos.filter((f) => Boolean(f.url));
-      const base =
-        fotosConImagenReal.length > 0 ? formData.fotos : [];
-      const combinadas = [...base, ...nuevas].slice(0, 6).map((f, idx) => ({
-        ...f,
-        principal: idx === 0
-      }));
+      const combinadas = [...formData.fotos, ...nuevas]
+        .slice(0, 6)
+        .map((f, idx) => ({
+          ...f,
+          principal: idx === 0
+        }));
       handleChange('fotos', combinadas);
     }
   };
@@ -142,15 +148,21 @@ export default function NuevoAvisoPage() {
   };
 
   const handleGuardarBorrador = () => {
+    if (!usuarioActual) {
+      setNotificacion({
+        tipo: 'error',
+        mensaje: 'Debes iniciar sesión para guardar un borrador.'
+      });
+      return;
+    }
+
     const res = esModoEdicion
       ? editarAviso(id, { ...formData, estado: 'Borrador' })
       : crearAviso(
           {
             ...formData,
-            vendedorId: usuarioActual?.id || 'u-1',
-            vendedorNombre: usuarioActual
-              ? `${usuarioActual.nombres} ${usuarioActual.apellidos}`
-              : 'Rosa María Quispe Ríos'
+            vendedorId: usuarioActual.id,
+            vendedorNombre: `${usuarioActual.nombres} ${usuarioActual.apellidos}`
           },
           'Borrador'
         );
@@ -162,11 +174,21 @@ export default function NuevoAvisoPage() {
           'Borrador guardado. Puedes completarlo y publicarlo cuando quieras.'
       });
       setTimeout(() => navigate('/mis-publicaciones'), 1200);
+    } else {
+      setNotificacion({ tipo: 'error', mensaje: res.error });
     }
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!usuarioActual) {
+      setNotificacion({
+        tipo: 'error',
+        mensaje: 'Debes iniciar sesión para publicar un aviso.'
+      });
+      return;
+    }
+
     const errs = validarFormularioAviso(formData);
     setErrores(errs);
 
@@ -180,10 +202,8 @@ export default function NuevoAvisoPage() {
       : crearAviso(
           {
             ...formData,
-            vendedorId: usuarioActual?.id || 'u-1',
-            vendedorNombre: usuarioActual
-              ? `${usuarioActual.nombres} ${usuarioActual.apellidos}`
-              : 'Rosa María Quispe Ríos'
+            vendedorId: usuarioActual.id,
+            vendedorNombre: `${usuarioActual.nombres} ${usuarioActual.apellidos}`
           },
           'Publicado'
         );
@@ -194,6 +214,8 @@ export default function NuevoAvisoPage() {
         mensaje: res.mensaje
       });
       setTimeout(() => navigate('/mis-publicaciones'), 1100);
+    } else {
+      setNotificacion({ tipo: 'error', mensaje: res.error });
     }
   };
 
@@ -231,282 +253,29 @@ export default function NuevoAvisoPage() {
       {totalErrores > 0 && (
         <Notificacion
           tipo="error"
-          titulo={`No se pudo publicar el aviso.`}
+          titulo="No se pudo publicar el aviso."
           mensaje={`Corrige los ${totalErrores} campos marcados en rojo antes de continuar.`}
         />
       )}
 
       <form onSubmit={handleSubmit} noValidate>
         <div className="pub-form-grid">
-          <div className="card-surface pub-card-datos">
-            <h2 className="title-section pub-section-title">
-              Datos del artículo
-            </h2>
+          <SeccionDatosArticulo
+            formData={formData}
+            errores={errores}
+            onChange={handleChange}
+          />
 
-            <div className="form-group">
-              <label className="label-upper">Título del aviso *</label>
-              <input
-                type="text"
-                className={`form-input ${errores.titulo ? 'input-error' : ''}`}
-                value={formData.titulo}
-                onChange={(e) => handleChange('titulo', e.target.value)}
-                placeholder="Ej. Cálculo de una variable — Stewart, 8.ª ed."
-              />
-              {errores.titulo ? (
-                <span className="field-error">{errores.titulo}</span>
-              ) : (
-                <span className="field-hint">
-                  Incluye autor y edición si es un libro ({formData.titulo.length}
-                  /80 caracteres).
-                </span>
-              )}
-            </div>
-
-            <div className="pub-two-cols">
-              <div className="form-group">
-                <label className="label-upper">Categoría *</label>
-                <select
-                  className={`form-select ${
-                    errores.categoria ? 'input-error' : ''
-                  }`}
-                  value={formData.categoria}
-                  onChange={(e) => handleChange('categoria', e.target.value)}
-                >
-                  <option value="">Selecciona una categoría</option>
-                  {CATEGORIAS.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-                {errores.categoria && (
-                  <span className="field-error">{errores.categoria}</span>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label className="label-upper">Curso asociado (Opcional)</label>
-                <select
-                  className="form-select"
-                  value={formData.curso}
-                  onChange={(e) => handleChange('curso', e.target.value)}
-                >
-                  {CURSOS_DESTACADOS.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label className="label-upper">Estado del artículo *</label>
-              <div className="pub-condicion-chips">
-                {CONDICIONES_ARTICULO.map((cond) => (
-                  <button
-                    key={cond}
-                    type="button"
-                    className={`chip chip-selectable ${
-                      formData.condicion === cond ? 'active' : ''
-                    }`}
-                    onClick={() => handleChange('condicion', cond)}
-                  >
-                    {cond}
-                  </button>
-                ))}
-              </div>
-              {errores.condicion && (
-                <span className="field-error">{errores.condicion}</span>
-              )}
-            </div>
-
-            <div className="form-group">
-              <label className="label-upper">Descripción *</label>
-              <textarea
-                rows={4}
-                className={`form-textarea ${
-                  errores.descripcion ? 'input-error' : ''
-                }`}
-                value={formData.descripcion}
-                onChange={(e) => handleChange('descripcion', e.target.value)}
-                placeholder="Describe el estado real del artículo, si tiene anotaciones o accesorios incluidos..."
-              />
-              <div className="pub-desc-meta">
-                {errores.descripcion ? (
-                  <span className="field-error">{errores.descripcion}</span>
-                ) : (
-                  <span className="field-hint">
-                    Mínimo 40 caracteres. Sé honesto sobre el estado real del
-                    artículo.
-                  </span>
-                )}
-                <span className="field-hint">
-                  {formData.descripcion.length}/600
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="pub-side-stack">
-            <div className="card-surface pub-card-side">
-              <div className="pub-side-header">
-                <h2 className="title-section pub-side-title">Fotografías *</h2>
-                {esModoEdicion && (
-                  <Link
-                    to={`/aviso/${id}/fotografias`}
-                    className="pub-link-ordenar"
-                  >
-                    Ordenar en pantalla completa →
-                  </Link>
-                )}
-              </div>
-
-              <p className="text-aux pub-side-note">
-                Sube entre 1 y 6 fotos desde tu dispositivo (JPG, PNG o WEBP ·
-                máx. 5 MB). La primera será la portada.
-              </p>
-
-              <input
-                ref={inputFotosRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                multiple
-                className="pub-input-oculto"
-                onChange={handleSeleccionarArchivos}
-              />
-
-              <div className="pub-slots-grid">
-                {Array.from({ length: 6 }).map((_, idx) => {
-                  const foto = formData.fotos[idx];
-                  if (foto) {
-                    return (
-                      <div
-                        key={foto.id}
-                        className={`striped-placeholder pub-slot-card ${
-                          idx === 0 ? 'pub-slot-card--principal' : ''
-                        }`}
-                      >
-                        {foto.url && (
-                          <img
-                            src={foto.url}
-                            alt={foto.etiqueta}
-                            className="pub-slot-img"
-                          />
-                        )}
-                        {idx === 0 ? (
-                          <span className="pub-slot-badge">PORTADA</span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="pub-slot-btn-portada"
-                            onClick={() => handleMarcarPortada(foto.id)}
-                          >
-                            Hacer portada
-                          </button>
-                        )}
-                        <span className="pub-slot-label">{foto.etiqueta}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleEliminarFoto(foto.id)}
-                          className="pub-slot-remove"
-                          title="Eliminar fotografía"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <button
-                      key={`empty-${idx}`}
-                      type="button"
-                      onClick={() => inputFotosRef.current?.click()}
-                      className="pub-slot-empty"
-                    >
-                      + Agregar foto
-                    </button>
-                  );
-                })}
-              </div>
-
-              {errores.fotos && (
-                <span className="field-error">{errores.fotos}</span>
-              )}
-            </div>
-
-            <div className="card-surface pub-card-side">
-              <h2 className="title-section pub-section-title">
-                Precio y condiciones
-              </h2>
-
-              <div className="form-group">
-                <label className="label-upper">Precio de venta (S/) *</label>
-                <input
-                  type="number"
-                  step="0.50"
-                  className={`form-input ${
-                    errores.precio ? 'input-error' : ''
-                  }`}
-                  value={formData.precio}
-                  onChange={(e) => handleChange('precio', e.target.value)}
-                />
-                {errores.precio && (
-                  <span className="field-error">{errores.precio}</span>
-                )}
-              </div>
-
-              <div className="pub-ofertas-box">
-                <label className="pub-ofertas-check-label">
-                  <input
-                    type="checkbox"
-                    checked={formData.aceptaOfertas}
-                    onChange={(e) =>
-                      handleChange('aceptaOfertas', e.target.checked)
-                    }
-                    className="pub-ofertas-checkbox"
-                  />
-                  <div>
-                    <strong className="pub-ofertas-check-title">
-                      Acepto ofertas de otros estudiantes
-                    </strong>
-                    <span className="text-aux">
-                      Los interesados podrán proponerte un monto menor.
-                    </span>
-                  </div>
-                </label>
-              </div>
-
-              {formData.aceptaOfertas && (
-                <div className="form-group pub-minimo-group">
-                  <label className="label-upper">
-                    Monto mínimo que aceptarías (S/)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.50"
-                    className={`form-input ${
-                      errores.montoMinimo ? 'input-error' : ''
-                    }`}
-                    value={formData.montoMinimo}
-                    onChange={(e) =>
-                      handleChange('montoMinimo', e.target.value)
-                    }
-                  />
-                  {errores.montoMinimo ? (
-                    <span className="field-error">{errores.montoMinimo}</span>
-                  ) : (
-                    <span className="field-hint">
-                      Las ofertas por debajo de S/{' '}
-                      {Number(formData.montoMinimo || 0).toFixed(2)} se
-                      rechazarán solas.
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
+          <SeccionFotosYPrecio
+            idAviso={id}
+            esModoEdicion={esModoEdicion}
+            formData={formData}
+            errores={errores}
+            onChange={handleChange}
+            onSeleccionarArchivos={handleSeleccionarArchivos}
+            onMarcarPortada={handleMarcarPortada}
+            onEliminarFoto={handleEliminarFoto}
+          />
         </div>
 
         <div className="pub-form-footer">

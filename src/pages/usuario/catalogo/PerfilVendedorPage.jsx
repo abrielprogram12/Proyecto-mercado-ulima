@@ -8,6 +8,7 @@ import { obtenerIniciales } from '../../../data/contratoDatos';
 import BadgeEstado from '../../../components/BadgeEstado/BadgeEstado';
 import TarjetaAviso from '../../../components/TarjetaAviso/TarjetaAviso';
 import Estrellas from '../../../components/Estrellas/Estrellas';
+import EstadoVacio from '../../../components/EstadoVacio/EstadoVacio';
 import Notificacion from '../../../components/Notificacion/Notificacion';
 import ModalReporte from '../../../components/Modales/ModalReporte';
 import './catalogo.css';
@@ -23,12 +24,12 @@ export default function PerfilVendedorPage() {
   const [modalReporteAbierto, setModalReporteAbierto] = useState(false);
   const [notificacion, setNotificacion] = useState(null);
 
-  const vendedor =
-    obtenerUsuarioPorId(id || 'u-1') || obtenerUsuarioPorId('u-1');
+  const vendedor = obtenerUsuarioPorId(id);
 
   const avisosDelVendedor = useMemo(() => {
+    if (!vendedor) return [];
     return avisos.filter(
-      (a) => a.vendedorId === (vendedor?.id || 'u-1') && a.estado !== 'Borrador'
+      (a) => a.vendedorId === vendedor.id && a.estado !== 'Borrador'
     );
   }, [avisos, vendedor]);
 
@@ -43,14 +44,27 @@ export default function PerfilVendedorPage() {
   }, [avisosDelVendedor, filtroAvisos]);
 
   const calificacionesRecibidas = useMemo(() => {
-    return calificaciones.filter(
-      (c) => c.receptorId === (vendedor?.id || 'u-1')
-    );
+    if (!vendedor) return [];
+    return calificaciones.filter((c) => c.receptorId === vendedor.id);
   }, [calificaciones, vendedor]);
 
+  if (!vendedor) {
+    return (
+      <div className="page-container">
+        <EstadoVacio
+          icono="👤"
+          titulo="Usuario no encontrado"
+          descripcion="El perfil público que intentas consultar no existe."
+          textoBoton="Volver al catálogo"
+          rutaBoton="/catalogo"
+        />
+      </div>
+    );
+  }
+
   const confiable = esVendedorConfiable(
-    vendedor?.acuerdosCerrados || 12,
-    vendedor?.reputacion || 4.8
+    vendedor.acuerdosCerrados ?? 0,
+    vendedor.reputacion ?? 0
   );
 
   const handleEnviarReporte = ({ motivo, descripcion }) => {
@@ -81,7 +95,7 @@ export default function PerfilVendedorPage() {
         <Link to="/catalogo">Catálogo</Link>
         <span>›</span>
         <span>
-          Perfil de {vendedor?.nombres} {vendedor?.apellidos}
+          Perfil de {vendedor.nombres} {vendedor.apellidos}
         </span>
       </div>
 
@@ -96,40 +110,41 @@ export default function PerfilVendedorPage() {
       <div className="card-surface cat-perfil-cabecera">
         <div className="cat-perfil-identidad">
           <div className="striped-placeholder cat-avatar-grande">
-            {vendedor?.fotoPerfil ? (
+            {vendedor.fotoPerfil ? (
               <img
                 src={vendedor.fotoPerfil}
                 alt={`${vendedor.nombres} ${vendedor.apellidos}`}
                 className="media-img-cover"
               />
             ) : (
-              obtenerIniciales(vendedor?.nombres, vendedor?.apellidos)
+              obtenerIniciales(vendedor.nombres, vendedor.apellidos)
             )}
           </div>
 
           <div>
             <div className="cat-perfil-nombre-fila">
               <h1 className="title-screen">
-                {vendedor?.nombres} {vendedor?.apellidos}
+                {vendedor.nombres} {vendedor.apellidos}
               </h1>
               {confiable && <BadgeEstado estado="Vendedora confiable" />}
             </div>
 
             <p className="text-aux cat-perfil-carrera">
-              {vendedor?.carrera} · {(vendedor?.ciclo || 'Cuarto').toLowerCase()}{' '}
-              ciclo · {vendedor?.antiguedadTexto}
+              {vendedor.carrera}
+              {vendedor.ciclo ? ` · ${vendedor.ciclo.toLowerCase()} ciclo` : ''}
+              {vendedor.antiguedadTexto ? ` · ${vendedor.antiguedadTexto}` : ''}
             </p>
 
             <div className="cat-perfil-reputacion-fila">
               <strong className="cat-reputacion-num">
-                {vendedor?.reputacion || 4.8}
+                {vendedor.reputacion ?? 0}
               </strong>
-              <Estrellas valor={vendedor?.reputacion || 5} tamano="sm" />
+              <Estrellas valor={vendedor.reputacion ?? 0} tamano="sm" />
               <Link
-                to={`/reputacion/${vendedor?.id}`}
+                to={`/reputacion/${vendedor.id}`}
                 className="text-aux cat-link-subrayado"
               >
-                ({vendedor?.totalCalificaciones || 11} calificaciones recibidas)
+                ({vendedor.totalCalificaciones ?? calificacionesRecibidas.length} calificaciones recibidas)
               </Link>
             </div>
           </div>
@@ -138,7 +153,7 @@ export default function PerfilVendedorPage() {
         <div className="cat-perfil-metricas">
           <div className="cat-metrica-caja">
             <strong className="cat-metrica-valor">
-              {vendedor?.acuerdosCerrados || 12}
+              {vendedor.acuerdosCerrados ?? 0}
             </strong>
             <span className="text-aux">acuerdos cerrados</span>
           </div>
@@ -150,18 +165,20 @@ export default function PerfilVendedorPage() {
           </div>
           <div className="cat-metrica-caja">
             <strong className="cat-metrica-valor">
-              {vendedor?.tiempoRespuesta || '1 d'}
+              {vendedor.tiempoRespuesta || '—'}
             </strong>
             <span className="text-aux">responde en</span>
           </div>
 
-          <button
-            type="button"
-            className="btn btn-tertiary btn-sm cat-btn-peligro-texto"
-            onClick={() => setModalReporteAbierto(true)}
-          >
-            Reportar usuario
-          </button>
+          {usuarioActual?.id !== vendedor.id && (
+            <button
+              type="button"
+              className="btn btn-tertiary btn-sm cat-btn-peligro-texto"
+              onClick={() => setModalReporteAbierto(true)}
+            >
+              Reportar usuario
+            </button>
+          )}
         </div>
       </div>
 
@@ -199,11 +216,15 @@ export default function PerfilVendedorPage() {
           </div>
         </div>
 
-        <div className="cat-vendedor-avisos-grid">
-          {avisosMostrados.map((av) => (
-            <TarjetaAviso key={av.id} aviso={av} mostrarCorazon={false} />
-          ))}
-        </div>
+        {avisosMostrados.length === 0 ? (
+          <p className="text-aux">No hay avisos en esta sección.</p>
+        ) : (
+          <div className="cat-vendedor-avisos-grid">
+            {avisosMostrados.map((av) => (
+              <TarjetaAviso key={av.id} aviso={av} mostrarCorazon={false} />
+            ))}
+          </div>
+        )}
       </div>
 
       <div>
@@ -211,27 +232,31 @@ export default function PerfilVendedorPage() {
           Últimas calificaciones recibidas
         </h2>
 
-        <div className="cat-calificaciones-grid">
-          {calificacionesRecibidas.slice(0, 3).map((cal) => (
-            <div key={cal.id} className="card-surface cat-calificacion-card">
-              <div className="cat-calificacion-head">
-                <Estrellas valor={cal.puntaje} tamano="sm" />
-                <span className="text-aux">{cal.fecha}</span>
+        {calificacionesRecibidas.length === 0 ? (
+          <p className="text-aux">Este usuario aún no tiene calificaciones recibidas.</p>
+        ) : (
+          <div className="cat-calificaciones-grid">
+            {calificacionesRecibidas.slice(0, 3).map((cal) => (
+              <div key={cal.id} className="card-surface cat-calificacion-card">
+                <div className="cat-calificacion-head">
+                  <Estrellas valor={cal.puntaje} tamano="sm" />
+                  <span className="text-aux">{cal.fecha}</span>
+                </div>
+                <p className="cat-calificacion-comentario">{cal.comentario}</p>
+                <span className="text-aux">
+                  {cal.emisorNombre} · {cal.emisorCarrera}
+                </span>
               </div>
-              <p className="cat-calificacion-comentario">{cal.comentario}</p>
-              <span className="text-aux">
-                {cal.emisorNombre} · {cal.emisorCarrera}
-              </span>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <ModalReporte
         abierto={modalReporteAbierto}
         onClose={() => setModalReporteAbierto(false)}
-        tituloElemento={`${vendedor?.nombres} ${vendedor?.apellidos}`}
-        subtituloElemento={`${vendedor?.correo} · ${vendedor?.carrera}`}
+        tituloElemento={`${vendedor.nombres} ${vendedor.apellidos}`}
+        subtituloElemento={`${vendedor.correo} · ${vendedor.carrera}`}
         onEnviarReporte={handleEnviarReporte}
       />
     </div>

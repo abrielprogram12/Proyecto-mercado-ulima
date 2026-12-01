@@ -1,8 +1,24 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { calificacionesIniciales } from '../data/calificacionesData';
-import { STORAGE_KEYS } from '../data/contratoDatos';
+import {
+  STORAGE_KEYS,
+  PLAZO_DIAS_EDICION_CALIFICACION,
+  obtenerFechaActual,
+  sumarDiasFecha,
+  calcularDiasDesde
+} from '../data/contratoDatos';
 
 const CalificacionContext = createContext(null);
+
+function actualizarVigenciaCalificacion(calificacion) {
+  if (!calificacion) return calificacion;
+  if (!calificacion.editableHasta) return calificacion;
+  const sigueVigente = calcularDiasDesde(calificacion.editableHasta) <= 0;
+  return {
+    ...calificacion,
+    dentroDePlazo: sigueVigente
+  };
+}
 
 export function CalificacionProvider({ children }) {
   const [calificaciones, setCalificaciones] = useState(() => {
@@ -10,12 +26,14 @@ export function CalificacionProvider({ children }) {
       const guardado = localStorage.getItem(STORAGE_KEYS.CALIFICACIONES);
       if (guardado) {
         const parsed = JSON.parse(guardado);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map(actualizarVigenciaCalificacion);
+        }
       }
     } catch (err) {
       console.error('Error leyendo calificaciones de localStorage:', err);
     }
-    return calificacionesIniciales;
+    return calificacionesIniciales.map(actualizarVigenciaCalificacion);
   });
 
   useEffect(() => {
@@ -34,18 +52,26 @@ export function CalificacionProvider({ children }) {
   };
 
   const publicarCalificacion = ({
-    acuerdoId = 'A-2201',
-    avisoTitulo = 'Juego de escuadras y escalímetro Faber',
-    emisorId = 'u-1',
-    emisorNombre = 'Rosa María Quispe Ríos',
-    emisorCarrera = 'Administración',
-    receptorId = 'u-6',
-    receptorNombre = 'Carla Huamaní Bravo',
-    receptorCarrera = 'Arquitectura',
+    acuerdoId,
+    avisoId,
+    avisoTitulo,
+    emisorId,
+    emisorNombre,
+    emisorCarrera = '',
+    receptorId,
+    receptorNombre,
+    receptorCarrera = '',
     puntaje,
     aspectos = [],
     comentario = ''
   }) => {
+    if (!acuerdoId || !emisorId || !receptorId) {
+      return {
+        ok: false,
+        error: 'Faltan los datos del acuerdo o de las partes involucradas.'
+      };
+    }
+
     if (!puntaje || Number(puntaje) < 1 || Number(puntaje) > 5) {
       return {
         ok: false,
@@ -53,21 +79,28 @@ export function CalificacionProvider({ children }) {
       };
     }
 
+    const fechaHoy = obtenerFechaActual();
+    const editableHasta = sumarDiasFecha(
+      fechaHoy,
+      PLAZO_DIAS_EDICION_CALIFICACION
+    );
+
     const nueva = {
       id: `cal-${Date.now()}`,
       acuerdoId,
-      avisoTitulo,
+      avisoId,
+      avisoTitulo: avisoTitulo || 'Acuerdo de entrega',
       emisorId,
-      emisorNombre,
+      emisorNombre: emisorNombre || '',
       emisorCarrera,
       receptorId,
-      receptorNombre,
+      receptorNombre: receptorNombre || '',
       receptorCarrera,
       puntaje: Number(puntaje),
       aspectos,
       comentario: comentario.trim(),
-      fecha: '01/09/2026',
-      editableHasta: '08/09/2026',
+      fecha: fechaHoy,
+      editableHasta,
       dentroDePlazo: true
     };
 
@@ -85,29 +118,30 @@ export function CalificacionProvider({ children }) {
     if (!objetivo) {
       return { ok: false, error: 'No se encontró la calificación.' };
     }
-    if (!objetivo.dentroDePlazo) {
+
+    const revisada = actualizarVigenciaCalificacion(objetivo);
+    if (!revisada.dentroDePlazo) {
       return {
         ok: false,
         error: 'Plazo vencido. Ya no puedes editar esta calificación.'
       };
     }
 
+    const calificacionActualizada = {
+      ...revisada,
+      puntaje: Number(puntaje || revisada.puntaje),
+      aspectos: aspectos || revisada.aspectos,
+      comentario:
+        comentario !== undefined ? comentario.trim() : revisada.comentario
+    };
+
     setCalificaciones((prev) =>
-      prev.map((c) =>
-        c.id === id
-          ? {
-              ...c,
-              puntaje: Number(puntaje || c.puntaje),
-              aspectos: aspectos || c.aspectos,
-              comentario:
-                comentario !== undefined ? comentario.trim() : c.comentario
-            }
-          : c
-      )
+      prev.map((c) => (c.id === id ? calificacionActualizada : c))
     );
 
     return {
       ok: true,
+      calificacion: calificacionActualizada,
       mensaje: 'Éxito. Tu calificación fue actualizada.'
     };
   };
@@ -117,7 +151,9 @@ export function CalificacionProvider({ children }) {
     if (!objetivo) {
       return { ok: false, error: 'No se encontró la calificación.' };
     }
-    if (!objetivo.dentroDePlazo) {
+
+    const revisada = actualizarVigenciaCalificacion(objetivo);
+    if (!revisada.dentroDePlazo) {
       return {
         ok: false,
         error: 'Plazo vencido. Ya no puedes eliminar esta calificación.'
