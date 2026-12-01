@@ -10,8 +10,8 @@ export default function RegistroPage() {
   const { registrarUsuario } = useAuth();
 
   const [formData, setFormData] = useState({
-    nombres: 'Rosa María',
-    apellidos: 'Quispe Ríos',
+    nombres: '',
+    apellidos: '',
     correo: '',
     password: '',
     confirmarPassword: '',

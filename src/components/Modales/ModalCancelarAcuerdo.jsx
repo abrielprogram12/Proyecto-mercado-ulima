@@ -18,7 +18,7 @@ export default function ModalCancelarAcuerdo({
   const [motivo, setMotivo] = useState('');
   const [comentario, setComentario] = useState('');
 
-  if (!abierto) return null;
+  if (!abierto || !acuerdo) return null;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -26,7 +26,7 @@ export default function ModalCancelarAcuerdo({
         <div className="modal-header">
           <h3 className="modal-title">
             <span className="modal-warn-icon">!</span>
-            Cancelar el acuerdo {acuerdo?.id || 'A-2314'}
+            Cancelar el acuerdo {acuerdo.id}
           </h3>
         </div>
         <p className="text-aux modal-desc-mb">

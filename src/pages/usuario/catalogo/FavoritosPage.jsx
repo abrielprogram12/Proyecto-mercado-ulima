@@ -11,9 +11,10 @@ export default function FavoritosPage() {
   const { avisos, favoritosPorUsuario, toggleFavorito } = useAviso();
 
   const [orden, setOrden] = useState('recientes');
-  const usuarioId = usuarioActual?.id || 'u-2';
+  const usuarioId = usuarioActual?.id;
 
   const avisosFavoritos = useMemo(() => {
+    if (!usuarioId) return [];
     const ids = favoritosPorUsuario[usuarioId] || [];
     const lista = ids
       .map((id) => avisos.find((a) => a.id === id))
@@ -77,7 +78,8 @@ export default function FavoritosPage() {
                   vendido ? (
                     <div>
                       <span className="cat-fav-vendido-tag">
-                        Ya se vendió · {aviso.fechaVenta || '21/08/2026'}
+                        Ya se vendió
+                        {aviso.fechaVenta ? ` · ${aviso.fechaVenta}` : ''}
                       </span>
                       <Link
                         to={`/catalogo?curso=${encodeURIComponent(

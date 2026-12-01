@@ -4,6 +4,7 @@ import { useAviso } from '../../../context/AvisoContext';
 import FiltrosCatalogo from '../../../components/FiltrosCatalogo/FiltrosCatalogo';
 import TarjetaAviso from '../../../components/TarjetaAviso/TarjetaAviso';
 import {
+  ITEMS_POR_PAGINA_CATALOGO,
   FILTROS_INICIALES_CATALOGO,
   filtrarYOrdenarAvisos
 } from './catalogoUtils';
@@ -24,6 +25,7 @@ export default function CatalogoPage() {
   });
 
   const [ordenarPor, setOrdenarPor] = useState('recientes');
+  const [paginaActual, setPaginaActual] = useState(1);
   const [mostrarEsqueletos, setMostrarEsqueletos] = useState(false);
 
   useEffect(() => {
@@ -32,9 +34,11 @@ export default function CatalogoPage() {
       categoria: catParam || prev.categoria,
       curso: cursoParam || (catParam ? '' : prev.curso)
     }));
+    setPaginaActual(1);
   }, [catParam, cursoParam]);
 
   useEffect(() => {
+    setPaginaActual(1);
     setMostrarEsqueletos(true);
     const timer = setTimeout(() => {
       setMostrarEsqueletos(false);
@@ -45,6 +49,8 @@ export default function CatalogoPage() {
     filtros.categoria,
     filtros.curso,
     filtros.condicion,
+    filtros.precioMin,
+    filtros.precioMax,
     ordenarPor
   ]);
 
@@ -52,11 +58,13 @@ export default function CatalogoPage() {
     setFiltros({
       ...FILTROS_INICIALES_CATALOGO
     });
+    setPaginaActual(1);
     setSearchParams({});
   };
 
   const quitarFiltro = (campo) => {
     setFiltros((prev) => ({ ...prev, [campo]: '' }));
+    setPaginaActual(1);
     if (campo === 'categoria' && catParam) {
       const next = new URLSearchParams(searchParams);
       next.delete('categoria');
@@ -72,6 +80,24 @@ export default function CatalogoPage() {
   const avisosFiltrados = useMemo(() => {
     return filtrarYOrdenarAvisos(avisos, filtros, qParam, ordenarPor);
   }, [avisos, filtros, qParam, ordenarPor]);
+
+  const totalPaginas = Math.max(
+    1,
+    Math.ceil(avisosFiltrados.length / ITEMS_POR_PAGINA_CATALOGO)
+  );
+  const paginaSegura = Math.min(paginaActual, totalPaginas);
+  const indiceInicio = (paginaSegura - 1) * ITEMS_POR_PAGINA_CATALOGO;
+  const indiceFin = Math.min(
+    indiceInicio + ITEMS_POR_PAGINA_CATALOGO,
+    avisosFiltrados.length
+  );
+  const avisosPaginados = avisosFiltrados.slice(indiceInicio, indiceFin);
+
+  const cambiarPagina = (nuevaPagina) => {
+    const destino = Math.max(1, Math.min(totalPaginas, nuevaPagina));
+    setPaginaActual(destino);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const sugerenciasAlternativas = useMemo(() => {
     return avisos.filter((a) => a.estado === 'Publicado').slice(0, 4);
@@ -287,31 +313,44 @@ export default function CatalogoPage() {
           {!mostrarEsqueletos && !sinResultados && (
             <>
               <div className="cat-resultados-grid">
-                {avisosFiltrados.map((av) => (
+                {avisosPaginados.map((av) => (
                   <TarjetaAviso key={av.id} aviso={av} />
                 ))}
               </div>
 
               <div className="cat-paginacion">
                 <span>
-                  Mostrando 1–{avisosFiltrados.length} de{' '}
+                  Mostrando {indiceInicio + 1}–{indiceFin} de{' '}
                   {avisosFiltrados.length} avisos
                 </span>
                 <div className="cat-paginacion-botones">
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"
-                    disabled
+                    disabled={paginaSegura <= 1}
+                    onClick={() => cambiarPagina(paginaSegura - 1)}
                   >
                     ‹
                   </button>
-                  <button type="button" className="btn btn-primary btn-sm">
-                    1
-                  </button>
+                  {Array.from({ length: totalPaginas }, (_, idx) => idx + 1).map(
+                    (num) => (
+                      <button
+                        key={num}
+                        type="button"
+                        className={`btn btn-sm ${
+                          paginaSegura === num ? 'btn-primary' : 'btn-outline'
+                        }`}
+                        onClick={() => cambiarPagina(num)}
+                      >
+                        {num}
+                      </button>
+                    )
+                  )}
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"
-                    disabled
+                    disabled={paginaSegura >= totalPaginas}
+                    onClick={() => cambiarPagina(paginaSegura + 1)}
                   >
                     ›
                   </button>

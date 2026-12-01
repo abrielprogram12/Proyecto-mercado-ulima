@@ -9,7 +9,7 @@ import Estrellas from '../../../components/Estrellas/Estrellas';
 import BadgeEstado from '../../../components/BadgeEstado/BadgeEstado';
 import EstadoVacio from '../../../components/EstadoVacio/EstadoVacio';
 import Notificacion from '../../../components/Notificacion/Notificacion';
-import { obtenerInicialesDeNombre } from './reputacionUtils';
+import PanelResumenRecibidas from './PanelResumenRecibidas';
 import './reputacion.css';
 
 export default function MisCalificacionesPage() {
@@ -18,6 +18,7 @@ export default function MisCalificacionesPage() {
   const { obtenerAcuerdosDeUsuario } = useAcuerdo();
   const {
     calificaciones,
+    esVendedorConfiable,
     editarCalificacion,
     eliminarCalificacion
   } = useCalificacion();
@@ -30,17 +31,20 @@ export default function MisCalificacionesPage() {
   const [confirmarEliminarId, setConfirmarEliminarId] = useState(null);
   const [notificacion, setNotificacion] = useState(null);
 
-  const usuarioId = usuarioActual?.id || 'u-1';
+  const usuarioId = usuarioActual?.id;
 
   const emitidas = useMemo(() => {
+    if (!usuarioId) return [];
     return calificaciones.filter((c) => c.emisorId === usuarioId);
   }, [calificaciones, usuarioId]);
 
   const recibidas = useMemo(() => {
+    if (!usuarioId) return [];
     return calificaciones.filter((c) => c.receptorId === usuarioId);
   }, [calificaciones, usuarioId]);
 
   const acuerdosPendientesDeCalificar = useMemo(() => {
+    if (!usuarioId) return [];
     const misAcuerdos = obtenerAcuerdosDeUsuario(usuarioId);
     return misAcuerdos.filter(
       (a) =>
@@ -53,10 +57,12 @@ export default function MisCalificacionesPage() {
     const encontrado =
       avisos.find((a) => a.id === avisoId) ||
       avisos.find((a) =>
-        (a.titulo || '').toLowerCase().includes((avisoTitulo || '').toLowerCase().slice(0, 15))
+        (a.titulo || '')
+          .toLowerCase()
+          .includes((avisoTitulo || '').toLowerCase().slice(0, 15))
       );
     return obtenerPortadaAviso(
-      encontrado || { id: avisoId || 'av-103', titulo: avisoTitulo }
+      encontrado || { id: avisoId, titulo: avisoTitulo }
     );
   };
 
@@ -102,6 +108,11 @@ export default function MisCalificacionesPage() {
     }
   };
 
+  const confiable = esVendedorConfiable(
+    usuarioActual?.acuerdosCerrados ?? 0,
+    usuarioActual?.reputacion ?? 0
+  );
+
   return (
     <div className="page-container">
       <h1 className="title-screen rep-page-title">Mis calificaciones</h1>
@@ -139,7 +150,8 @@ export default function MisCalificacionesPage() {
       <div className="rep-my-grid">
         <div className="rep-my-list">
           {pestanaActiva === 'Emitidas' ? (
-            emitidas.length === 0 && acuerdosPendientesDeCalificar.length === 0 && usuarioId !== 'u-1' ? (
+            emitidas.length === 0 &&
+            acuerdosPendientesDeCalificar.length === 0 ? (
               <EstadoVacio
                 icono="★"
                 titulo="Todavía no has calificado a nadie"
@@ -167,7 +179,8 @@ export default function MisCalificacionesPage() {
                               {cal.avisoTitulo}
                             </strong>
                             <span className="text-aux">
-                              {cal.acuerdoId} · a {cal.receptorNombre} · {cal.fecha}
+                              {cal.acuerdoId} · a {cal.receptorNombre} ·{' '}
+                              {cal.fecha}
                             </span>
                           </div>
                         </div>
@@ -215,9 +228,11 @@ export default function MisCalificacionesPage() {
                             {cal.dentroDePlazo ? (
                               <>
                                 <BadgeEstado
-                                  estado={`Editable hasta el ${
-                                    cal.editableHasta || '08/09/2026'
-                                  }`}
+                                  estado={
+                                    cal.editableHasta
+                                      ? `Editable hasta el ${cal.editableHasta}`
+                                      : 'Dentro del plazo de edición'
+                                  }
                                   variante="warning"
                                 />
                                 <div className="rep-my-footer-actions">
@@ -231,7 +246,9 @@ export default function MisCalificacionesPage() {
                                   <button
                                     type="button"
                                     className="btn btn-tertiary btn-sm rep-btn-danger-text"
-                                    onClick={() => setConfirmarEliminarId(cal.id)}
+                                    onClick={() =>
+                                      setConfirmarEliminarId(cal.id)
+                                    }
                                   >
                                     Eliminar
                                   </button>
@@ -271,8 +288,10 @@ export default function MisCalificacionesPage() {
                             {ac.avisoTitulo}
                           </strong>
                           <span className="text-aux">
-                            {ac.id} · a {contraparte} · entregado el{' '}
-                            {ac.fechaEncuentro || '26/08/2026'}
+                            {ac.id} · a {contraparte}
+                            {ac.fechaEncuentro
+                              ? ` · entregado el ${ac.fechaEncuentro}`
+                              : ''}
                           </span>
                         </div>
                       </div>
@@ -293,42 +312,6 @@ export default function MisCalificacionesPage() {
                     </div>
                   );
                 })}
-
-                {usuarioId === 'u-1' && (
-                  <div className="card-surface rep-pending-card">
-                    <div className="rep-my-card-left">
-                      <div className="striped-placeholder rep-my-thumb">
-                        <img
-                          src={obtenerMiniatura('av-104', 'Apuntes de Contabilidad General')}
-                          alt="Apuntes de Contabilidad General"
-                          className="media-img-cover"
-                        />
-                      </div>
-                      <div>
-                        <strong className="rep-my-aviso-title">
-                          Apuntes de Contabilidad General
-                        </strong>
-                        <span className="text-aux">
-                          A-2044 · a Paola Zegarra Ibáñez · entregado el 19/08/2026
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="rep-pending-right">
-                      <BadgeEstado
-                        estado="Pendiente de calificar"
-                        variante="info"
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => navigate('/acuerdos/A-2201/calificar')}
-                      >
-                        Calificar
-                      </button>
-                    </div>
-                  </div>
-                )}
               </>
             )
           ) : recibidas.length === 0 ? (
@@ -357,95 +340,15 @@ export default function MisCalificacionesPage() {
           )}
         </div>
 
-        <div className="rep-my-side-col">
-          <div className="card-surface rep-my-side-card">
-            <span className="label-upper rep-my-side-label">
-              Resumen de «Recibidas»
-            </span>
-
-            <div className="rep-my-side-summary">
-              <div className="rep-my-side-score-wrap">
-                <strong className="rep-my-side-score">
-                  {usuarioActual?.reputacion || 4.8}
-                </strong>
-                <div>
-                  <Estrellas
-                    valor={Math.round(usuarioActual?.reputacion || 5)}
-                    tamano="sm"
-                  />
-                  <span className="text-aux rep-score-count">
-                    promedio de {usuarioActual?.totalCalificaciones || recibidas.length || 11}{' '}
-                    calificaciones
-                  </span>
-                </div>
-              </div>
-              {(usuarioActual?.acuerdosCerrados || 12) >= 10 && (
-                <BadgeEstado estado="Vendedora confiable" />
-              )}
-            </div>
-
-            {recibidas.slice(0, 2).map((cal) => {
-              const ini = obtenerInicialesDeNombre(cal.emisorNombre);
-              return (
-                <div key={cal.id} className="rep-mini-review">
-                  <div className="rep-mini-review-top">
-                    <div className="rep-mini-review-author">
-                      <div className="rep-mini-avatar">{ini}</div>
-                      <div>
-                        <strong className="rep-mini-author-name">
-                          {cal.emisorNombre}
-                        </strong>
-                        <span className="text-aux rep-mini-meta">
-                          {cal.acuerdoId} · {cal.fecha}
-                        </span>
-                      </div>
-                    </div>
-                    <Estrellas valor={cal.puntaje} tamano="sm" />
-                  </div>
-                  <p className="rep-mini-comment">{cal.comentario}</p>
-                </div>
-              );
-            })}
-
-            <p className="text-aux rep-side-note">
-              Las calificaciones recibidas no se pueden editar ni eliminar.
-            </p>
-          </div>
-        </div>
+        <PanelResumenRecibidas
+          usuarioActual={usuarioActual}
+          recibidas={recibidas}
+          esConfiable={confiable}
+          confirmarEliminarId={confirmarEliminarId}
+          onCancelarEliminar={() => setConfirmarEliminarId(null)}
+          onConfirmarEliminar={confirmarEliminacion}
+        />
       </div>
-
-      {confirmarEliminarId && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setConfirmarEliminarId(null)}
-        >
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3 className="modal-title rep-modal-title">
-              ¿Eliminar esta calificación?
-            </h3>
-            <p className="text-aux rep-modal-desc">
-              Esta acción retirará tu comentario del perfil público de la
-              contraparte.
-            </p>
-            <div className="modal-footer">
-              <button
-                type="button"
-                className="btn btn-tertiary"
-                onClick={() => setConfirmarEliminarId(null)}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="btn btn-destructive"
-                onClick={confirmarEliminacion}
-              >
-                Eliminar calificación
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

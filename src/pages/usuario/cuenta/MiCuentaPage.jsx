@@ -1,43 +1,44 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth, validarPasswordSegura } from '../../../context/AuthContext';
-import {
-  CARRERAS_ULIMA,
-  CICLOS_ULIMA,
-  PUNTOS_ENCUENTRO,
-  obtenerIniciales
-} from '../../../data/contratoDatos';
+import { useAuth } from '../../../context/AuthContext';
+import { CARRERAS_ULIMA, CICLOS_ULIMA } from '../../../data/contratoDatos';
 import { leerArchivoImagen } from '../../../data/imagenesDatos';
+import EstadoVacio from '../../../components/EstadoVacio/EstadoVacio';
 import Notificacion from '../../../components/Notificacion/Notificacion';
+import SeguridadYPuntoCuenta from './SeguridadYPuntoCuenta';
+import ResumenPerfilCuenta from './ResumenPerfilCuenta';
 import './cuenta.css';
 
 export default function MiCuentaPage() {
   const { usuarioActual, actualizarDatosCuenta, cambiarPassword, logout } =
     useAuth();
   const navigate = useNavigate();
-  const inputFotoRef = useRef(null);
 
   const [datos, setDatos] = useState({
-    nombres: usuarioActual?.nombres || 'Rosa María',
-    apellidos: usuarioActual?.apellidos || 'Quispe Ríos',
-    carrera: usuarioActual?.carrera || 'Administración',
-    ciclo: usuarioActual?.ciclo || 'Cuarto',
-    telefono: usuarioActual?.telefono || '987 654 321',
+    nombres: usuarioActual?.nombres || '',
+    apellidos: usuarioActual?.apellidos || '',
+    carrera: usuarioActual?.carrera || CARRERAS_ULIMA[0],
+    ciclo: usuarioActual?.ciclo || CICLOS_ULIMA[0],
+    telefono: usuarioActual?.telefono || '',
     puntoEncuentroPreferido:
       usuarioActual?.puntoEncuentroPreferido || 'Biblioteca'
   });
 
-  const [passwords, setPasswords] = useState({
-    passwordActual: '',
-    nuevaPassword: '',
-    confirmarPassword: ''
-  });
-
-  const [mostrarActual, setMostrarActual] = useState(false);
-  const [mostrarNueva, setMostrarNueva] = useState(false);
-  const [mostrarConfirmar, setMostrarConfirmar] = useState(false);
-  const [errorPass, setErrorPass] = useState('');
   const [notificacion, setNotificacion] = useState(null);
+
+  if (!usuarioActual) {
+    return (
+      <div className="page-container">
+        <EstadoVacio
+          icono="👤"
+          titulo="Sesión no iniciada"
+          descripcion="Inicia sesión con tu correo institucional para gestionar tu cuenta."
+          textoBoton="Ir a iniciar sesión"
+          rutaBoton="/login"
+        />
+      </div>
+    );
+  }
 
   const handleGuardarDatos = (e) => {
     e.preventDefault();
@@ -94,55 +95,22 @@ export default function MiCuentaPage() {
     });
   };
 
-  const handleGuardarPassword = (e) => {
-    e.preventDefault();
-    setErrorPass('');
-
-    if (!passwords.passwordActual) {
-      setErrorPass('Ingresa tu contraseña actual.');
-      return;
+  const handleCambiarPassword = (credenciales) => {
+    const res = cambiarPassword(credenciales);
+    if (res.ok) {
+      setNotificacion({
+        tipo: 'exito',
+        titulo: 'Contraseña actualizada.',
+        mensaje: res.mensaje
+      });
     }
-
-    const val = validarPasswordSegura(passwords.nuevaPassword);
-    if (!val.esValida) {
-      setErrorPass('Mínimo 8 caracteres, una mayúscula y un número.');
-      return;
-    }
-
-    if (passwords.nuevaPassword !== passwords.confirmarPassword) {
-      setErrorPass('La confirmación de la nueva contraseña no coincide.');
-      return;
-    }
-
-    const res = cambiarPassword({
-      passwordActual: passwords.passwordActual,
-      nuevaPassword: passwords.nuevaPassword
-    });
-
-    if (!res.ok) {
-      setErrorPass(res.error);
-      return;
-    }
-
-    setPasswords({
-      passwordActual: '',
-      nuevaPassword: '',
-      confirmarPassword: ''
-    });
-
-    setNotificacion({
-      tipo: 'exito',
-      titulo: 'Contraseña actualizada.',
-      mensaje: res.mensaje
-    });
+    return res;
   };
 
   const handleCerrarSesion = () => {
     logout();
     navigate('/');
   };
-
-  const iniciales = obtenerIniciales(datos.nombres, datos.apellidos);
 
   return (
     <div className="page-container">
@@ -199,7 +167,7 @@ export default function MiCuentaPage() {
             <input
               type="email"
               className="form-input"
-              value={usuarioActual?.correo || '20201234@aloe.ulima.edu.pe'}
+              value={usuarioActual.correo}
               disabled
             />
             <span className="field-hint">
@@ -238,7 +206,9 @@ export default function MiCuentaPage() {
           </div>
 
           <div className="form-group">
-            <label className="label-upper">Teléfono de contacto (Opcional)</label>
+            <label className="label-upper">
+              Teléfono de contacto (Opcional)
+            </label>
             <input
               type="text"
               className="form-input"
@@ -259,13 +229,13 @@ export default function MiCuentaPage() {
               className="btn btn-tertiary"
               onClick={() =>
                 setDatos({
-                  nombres: usuarioActual?.nombres || 'Rosa María',
-                  apellidos: usuarioActual?.apellidos || 'Quispe Ríos',
-                  carrera: usuarioActual?.carrera || 'Administración',
-                  ciclo: usuarioActual?.ciclo || 'Cuarto',
-                  telefono: usuarioActual?.telefono || '987 654 321',
+                  nombres: usuarioActual.nombres || '',
+                  apellidos: usuarioActual.apellidos || '',
+                  carrera: usuarioActual.carrera || CARRERAS_ULIMA[0],
+                  ciclo: usuarioActual.ciclo || CICLOS_ULIMA[0],
+                  telefono: usuarioActual.telefono || '',
                   puntoEncuentroPreferido:
-                    usuarioActual?.puntoEncuentroPreferido || 'Biblioteca'
+                    usuarioActual.puntoEncuentroPreferido || 'Biblioteca'
                 })
               }
             >
@@ -274,218 +244,19 @@ export default function MiCuentaPage() {
           </div>
         </form>
 
-        <div className="cue-pila">
-          <form
-            onSubmit={handleGuardarPassword}
-            className="card-surface cue-tarjeta"
-          >
-            <h2 className="title-section cue-titulo-seccion">
-              Cambiar contraseña
-            </h2>
+        <SeguridadYPuntoCuenta
+          puntoEncuentroPreferido={datos.puntoEncuentroPreferido}
+          onSeleccionarPunto={handleSeleccionarPunto}
+          onCambiarPassword={handleCambiarPassword}
+        />
 
-            <div className="form-group">
-              <label className="label-upper">Contraseña actual</label>
-              <div className="vis-pass-grupo">
-                <input
-                  type={mostrarActual ? 'text' : 'password'}
-                  value={passwords.passwordActual}
-                  onChange={(e) =>
-                    setPasswords({
-                      ...passwords,
-                      passwordActual: e.target.value
-                    })
-                  }
-                  placeholder="••••••••••"
-                  className="vis-pass-input"
-                />
-                <button
-                  type="button"
-                  onClick={() => setMostrarActual((p) => !p)}
-                  className="vis-pass-toggle"
-                >
-                  {mostrarActual ? 'Ocultar' : 'Mostrar'}
-                </button>
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label className="label-upper">Nueva contraseña</label>
-              <div className="vis-pass-grupo">
-                <input
-                  type={mostrarNueva ? 'text' : 'password'}
-                  value={passwords.nuevaPassword}
-                  onChange={(e) =>
-                    setPasswords({
-                      ...passwords,
-                      nuevaPassword: e.target.value
-                    })
-                  }
-                  className="vis-pass-input"
-                />
-                <button
-                  type="button"
-                  onClick={() => setMostrarNueva((p) => !p)}
-                  className="vis-pass-toggle"
-                >
-                  {mostrarNueva ? 'Ocultar' : 'Mostrar'}
-                </button>
-              </div>
-              <span className="field-hint">
-                Mínimo 8 caracteres, una mayúscula y un número.
-              </span>
-            </div>
-
-            <div className="form-group">
-              <label className="label-upper">Confirmar nueva contraseña</label>
-              <div className="vis-pass-grupo">
-                <input
-                  type={mostrarConfirmar ? 'text' : 'password'}
-                  value={passwords.confirmarPassword}
-                  onChange={(e) =>
-                    setPasswords({
-                      ...passwords,
-                      confirmarPassword: e.target.value
-                    })
-                  }
-                  className="vis-pass-input"
-                />
-                <button
-                  type="button"
-                  onClick={() => setMostrarConfirmar((p) => !p)}
-                  className="vis-pass-toggle"
-                >
-                  {mostrarConfirmar ? 'Ocultar' : 'Mostrar'}
-                </button>
-              </div>
-              {errorPass && <span className="field-error">{errorPass}</span>}
-            </div>
-
-            <button
-              type="submit"
-              className="btn btn-secondary cue-btn-bloque"
-            >
-              Actualizar contraseña
-            </button>
-          </form>
-
-          <div className="card-surface cue-tarjeta-compacta">
-            <h2 className="title-section cue-titulo-punto">
-              Punto de encuentro preferido
-            </h2>
-            <p className="text-aux cue-nota-punto">
-              Se preseleccionará cuando coordines la entrega de un acuerdo.
-            </p>
-
-            <div className="cue-chips">
-              {PUNTOS_ENCUENTRO.map((punto) => {
-                const activo = datos.puntoEncuentroPreferido === punto;
-                return (
-                  <button
-                    key={punto}
-                    type="button"
-                    className={`chip chip-selectable ${activo ? 'active' : ''}`}
-                    onClick={() => handleSeleccionarPunto(punto)}
-                  >
-                    {punto}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        <div className="cue-pila">
-          <div className="card-surface cue-tarjeta-perfil">
-            <div className="striped-placeholder cue-avatar-grande">
-              {usuarioActual?.fotoPerfil ? (
-                <img
-                  src={usuarioActual.fotoPerfil}
-                  alt={`${datos.nombres} ${datos.apellidos}`}
-                  className="media-img-cover cue-avatar-img"
-                />
-              ) : (
-                iniciales
-              )}
-            </div>
-
-            <h3 className="subtitle cue-nombre-perfil">
-              {datos.nombres} {datos.apellidos}
-            </h3>
-            <p className="text-aux cue-resumen-perfil">
-              {datos.carrera} · {datos.ciclo} ciclo ·{' '}
-              {usuarioActual?.reputacion || 4.8} ★
-            </p>
-
-            <input
-              ref={inputFotoRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="cue-input-oculto"
-              onChange={handleSubirFotografia}
-            />
-
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm cue-btn-bloque"
-              onClick={() => inputFotoRef.current?.click()}
-            >
-              Cambiar fotografía
-            </button>
-
-            {usuarioActual?.fotoPerfil && (
-              <button
-                type="button"
-                className="btn btn-tertiary btn-sm cue-btn-quitar-foto"
-                onClick={handleQuitarFotografia}
-              >
-                Restaurar iniciales
-              </button>
-            )}
-          </div>
-
-          <div className="card-surface cue-tarjeta-compacta">
-            <span className="label-upper cue-label-actividad">
-              Actividad en el tablón
-            </span>
-
-            <div className="cue-fila-metrica">
-              <span className="text-aux">Miembro desde</span>
-              <strong>{usuarioActual?.fechaRegistro || '15/03/2026'}</strong>
-            </div>
-
-            <div className="cue-fila-metrica">
-              <span className="text-aux">Avisos publicados</span>
-              <strong>{usuarioActual?.avisosPublicadosCount ?? 6}</strong>
-            </div>
-
-            <div className="cue-fila-metrica">
-              <span className="text-aux">Acuerdos cerrados</span>
-              <strong>{usuarioActual?.acuerdosCerrados ?? 12}</strong>
-            </div>
-
-            <div className="cue-fila-metrica-ultima">
-              <span className="text-aux">Reputación</span>
-              <strong>
-                {usuarioActual?.reputacion || 4.8} ★ (
-                {usuarioActual?.totalCalificaciones ?? 11})
-              </strong>
-            </div>
-          </div>
-
-          <div className="card-surface cue-cerrar-card">
-            <div>
-              <strong className="cue-cerrar-titulo">Cerrar sesión</strong>
-              <span className="text-aux">En este dispositivo</span>
-            </div>
-            <button
-              type="button"
-              className="btn btn-destructive btn-sm"
-              onClick={handleCerrarSesion}
-            >
-              Salir
-            </button>
-          </div>
-        </div>
+        <ResumenPerfilCuenta
+          usuarioActual={usuarioActual}
+          datos={datos}
+          onSubirFotografia={handleSubirFotografia}
+          onQuitarFotografia={handleQuitarFotografia}
+          onCerrarSesion={handleCerrarSesion}
+        />
       </div>
     </div>
   );

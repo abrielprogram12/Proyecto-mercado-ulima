@@ -5,6 +5,7 @@ import {
   leerArchivoImagen,
   obtenerFotosEnriquecidasAviso
 } from '../../../data/imagenesDatos';
+import EstadoVacio from '../../../components/EstadoVacio/EstadoVacio';
 import Notificacion from '../../../components/Notificacion/Notificacion';
 import './publicaciones.css';
 
@@ -25,6 +26,20 @@ export default function CargaFotografiasPage() {
 
   const [arrastrando, setArrastrando] = useState(false);
   const [notificacion, setNotificacion] = useState(null);
+
+  if (!aviso) {
+    return (
+      <div className="page-container">
+        <EstadoVacio
+          icono="🖼️"
+          titulo="Aviso no encontrado"
+          descripcion="No encontramos la publicación cuyas fotografías deseas administrar."
+          textoBoton="Volver a mis publicaciones"
+          rutaBoton="/mis-publicaciones"
+        />
+      </div>
+    );
+  }
 
   const procesarListaArchivos = async (fileList) => {
     const archivos = Array.from(fileList || []);
@@ -132,7 +147,7 @@ export default function CargaFotografiasPage() {
       return;
     }
 
-    const res = actualizarFotosAviso(id || 'av-101', fotos);
+    const res = actualizarFotosAviso(aviso.id, fotos);
     if (res.ok) {
       setNotificacion({
         tipo: 'exito',
@@ -148,9 +163,7 @@ export default function CargaFotografiasPage() {
       <div className="breadcrumbs">
         <Link to="/mis-publicaciones">Mis publicaciones</Link>
         <span>›</span>
-        <Link to={`/editar-aviso/${id || 'av-101'}`}>
-          {aviso?.titulo || 'Cálculo de una variable — Stewart'}
-        </Link>
+        <Link to={`/editar-aviso/${aviso.id}`}>{aviso.titulo}</Link>
         <span>›</span>
         <span>Fotografías</span>
       </div>
@@ -301,7 +314,7 @@ export default function CargaFotografiasPage() {
 
           <div className="pub-photos-footer">
             <Link
-              to={`/editar-aviso/${id || 'av-101'}`}
+              to={`/editar-aviso/${aviso.id}`}
               className="btn btn-tertiary"
             >
               ← Volver al formulario

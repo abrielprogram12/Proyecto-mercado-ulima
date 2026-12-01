@@ -1,3 +1,7 @@
+import { obtenerFechaActual, sumarDiasFecha } from './contratoDatos';
+
+const hoy = obtenerFechaActual();
+const haceDias = (dias) => sumarDiasFecha(hoy, -dias);
 
 export const ofertasIniciales = [
   {
@@ -15,7 +19,7 @@ export const ofertasIniciales = [
     monto: 88.00,
     mensaje: 'Puedo recogerlo mañana en la Puerta 1.',
     estado: 'Enviada',
-    fecha: '30/08/2026',
+    fecha: haceDias(1),
     esMejorOferta: true,
     movimientos: [
       {
@@ -26,7 +30,7 @@ export const ofertasIniciales = [
         tipo: 'Oferta enviada',
         monto: 88.00,
         mensaje: 'Puedo recogerlo mañana en la Puerta 1.',
-        fechaHora: '30/08/2026 · 10:15'
+        fechaHora: `${haceDias(1)} · 10:15`
       }
     ]
   },
@@ -48,8 +52,7 @@ export const ofertasIniciales = [
     montoContraoferta: 84.00,
     mensaje: 'tu contraoferta de S/ 84.00 está pendiente',
     estado: 'Contraofertada',
-    fecha: '28/08/2026',
-    fechaVencimiento: '04/09/2026',
+    fecha: haceDias(3),
     movimientos: [
       {
         id: 'm-201',
@@ -60,18 +63,18 @@ export const ofertasIniciales = [
         monto: 75.00,
         notaMonto: 'sobre S/ 95.00 pedidos',
         mensaje: 'Hola, ¿aceptarías S/ 75? Puedo recogerlo hoy mismo en la Biblioteca.',
-        fechaHora: '27/08/2026 · 14:20'
+        fechaHora: `${haceDias(4)} · 14:20`
       },
       {
         id: 'm-202',
         autorId: 'u-1',
-        autorNombre: 'Tú (vendedora)',
+        autorNombre: 'Rosa María Quispe',
         rolAutor: 'vendedor',
         tipo: 'Contraoferta',
         monto: 88.00,
         notaMonto: 'rechazada la oferta de S/ 75.00',
         mensaje: 'Puedo dejarlo en S/ 88 e incluyo la tabla de derivadas.',
-        fechaHora: '27/08/2026 · 19:05'
+        fechaHora: `${haceDias(4)} · 19:05`
       },
       {
         id: 'm-203',
@@ -82,18 +85,18 @@ export const ofertasIniciales = [
         monto: 80.00,
         notaMonto: 'última propuesta del comprador',
         mensaje: '¿S/ 80 y lo recojo mañana temprano?',
-        fechaHora: '28/08/2026 · 09:12'
+        fechaHora: `${haceDias(3)} · 09:12`
       },
       {
         id: 'm-204',
         autorId: 'u-1',
-        autorNombre: 'Tú (vendedora)',
+        autorNombre: 'Rosa María Quispe',
         rolAutor: 'vendedor',
-        tipo: 'Estado actual',
+        tipo: 'Contraoferta',
         monto: 84.00,
         notaMonto: 'esperando respuesta de Lucía',
         mensaje: 'Cerramos en S/ 84 en la Biblioteca a las 10:00.',
-        fechaHora: '28/08/2026 · 12:40'
+        fechaHora: `${haceDias(3)} · 12:40`
       }
     ]
   },
@@ -112,7 +115,7 @@ export const ofertasIniciales = [
     monto: 60.00,
     mensaje: '«¿Aceptas S/ 60?» · por debajo del mínimo',
     estado: 'Rechazada',
-    fecha: '27/08/2026',
+    fecha: haceDias(5),
     movimientos: []
   },
   {
@@ -130,7 +133,7 @@ export const ofertasIniciales = [
     monto: 110.00,
     mensaje: 'La necesito para el parcial del viernes.',
     estado: 'Enviada',
-    fecha: '31/08/2026',
+    fecha: haceDias(1),
     esMejorOferta: true,
     movimientos: []
   },
@@ -147,9 +150,9 @@ export const ofertasIniciales = [
     compradorCarrera: 'Arquitectura',
     compradorReputacion: 4.5,
     monto: 98.00,
-    mensaje: 'venció por falta de respuesta a los 7 días',
-    estado: 'Vencida',
-    fecha: '24/08/2026',
+    mensaje: '¿Todavía la tienes disponible para recogerla en el campus?',
+    estado: 'Enviada',
+    fecha: haceDias(10),
     movimientos: []
   },
   {
@@ -165,10 +168,10 @@ export const ofertasIniciales = [
     compradorCarrera: 'Arquitectura',
     compradorReputacion: 4.8,
     monto: 34.00,
-    mensaje: 'aceptada el 27/08/2026',
+    mensaje: 'Oferta aceptada',
     estado: 'Aceptada',
     acuerdoId: 'A-2201',
-    fecha: '26/08/2026',
+    fecha: haceDias(6),
     movimientos: []
   },
   {
@@ -186,7 +189,7 @@ export const ofertasIniciales = [
     monto: 100.00,
     mensaje: '¿Podemos encontrarnos hoy en la Puerta 1?',
     estado: 'Enviada',
-    fecha: '28/08/2026',
+    fecha: haceDias(2),
     movimientos: []
   },
   {
@@ -203,9 +206,9 @@ export const ofertasIniciales = [
     compradorCarrera: 'Ing. de Sistemas',
     compradorReputacion: 4.6,
     monto: 72.00,
-    mensaje: 'ofertada el 30/08/2026',
+    mensaje: 'Puedo acercarme a la Biblioteca al salir de clase.',
     estado: 'Enviada',
-    fecha: '30/08/2026',
+    fecha: haceDias(2),
     movimientos: []
   },
   {
@@ -223,9 +226,9 @@ export const ofertasIniciales = [
     compradorReputacion: 4.6,
     monto: 42.00,
     montoContraoferta: 48.00,
-    mensaje: 'contraoferta del 29/08/2026',
+    mensaje: 'contraoferta pendiente de respuesta',
     estado: 'Contraofertada',
-    fecha: '29/08/2026',
+    fecha: haceDias(2),
     movimientos: []
   },
   {
@@ -242,10 +245,10 @@ export const ofertasIniciales = [
     compradorCarrera: 'Ing. de Sistemas',
     compradorReputacion: 4.6,
     monto: 70.00,
-    mensaje: 'aceptada el 28/08/2026',
+    mensaje: 'Oferta aceptada',
     estado: 'Aceptada',
     acuerdoId: 'A-2109',
-    fecha: '28/08/2026',
+    fecha: haceDias(4),
     movimientos: []
   },
   {
@@ -262,9 +265,9 @@ export const ofertasIniciales = [
     compradorCarrera: 'Ing. de Sistemas',
     compradorReputacion: 4.6,
     monto: 40.00,
-    mensaje: 'rechazada el 25/08/2026',
+    mensaje: 'Monto inferior al mínimo aceptado',
     estado: 'Rechazada',
-    fecha: '25/08/2026',
+    fecha: haceDias(6),
     movimientos: []
   }
 ];

@@ -14,7 +14,6 @@ export default function DetalleReportePage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const {
-    reportes,
     obtenerReportePorId,
     obtenerReportesDeUsuario,
     resolverReporte,
@@ -23,21 +22,17 @@ export default function DetalleReportePage() {
   const { usuarios, setUsuarios } = useAuth();
   const { avisos, setAvisos } = useAviso();
 
-  const reporte = obtenerReportePorId(id) || reportes[0];
+  const reporte = obtenerReportePorId(id);
 
   const [notaBitacora, setNotaBitacora] = useState(
-    reporte?.notaBitacora ||
-      'Solicita adelanto por Yape antes de coordinar la entrega presencial en el campus.'
+    reporte?.notaBitacora || ''
   );
   const [feedback, setFeedback] = useState(null);
   const [modalBloqueoAbierto, setModalBloqueoAbierto] = useState(false);
 
   useEffect(() => {
     if (reporte) {
-      setNotaBitacora(
-        reporte.notaBitacora ||
-          'Solicita adelanto por Yape antes de coordinar la entrega presencial en el campus.'
-      );
+      setNotaBitacora(reporte.notaBitacora || '');
     }
   }, [reporte?.id]);
 
@@ -61,18 +56,19 @@ export default function DetalleReportePage() {
     );
   }
 
-  const usuarioReportado =
-    usuarios.find((u) => u.id === reporte.usuarioReportadoId) || {
-      id: reporte.usuarioReportadoId,
-      nombres: reporte.usuarioReportadoNombre,
-      apellidos: '',
-      correo: '20226677@aloe.ulima.edu.pe',
-      carrera: 'Comunicación',
-      reputacion: reporte.usuarioReportadoReputacion || 3.1,
-      reportesAcumulados: reporte.usuarioReportadoReportes || 3,
-      acuerdosCerrados: reporte.usuarioReportadoAcuerdos || 1,
-      estadoCuenta: '3 reportes'
-    };
+  const usuarioReportado = usuarios.find(
+    (u) => u.id === reporte.usuarioReportadoId
+  ) || {
+    id: reporte.usuarioReportadoId,
+    nombres: reporte.usuarioReportadoNombre || 'Usuario reportado',
+    apellidos: '',
+    correo: '',
+    carrera: '',
+    reputacion: reporte.usuarioReportadoReputacion ?? 0,
+    reportesAcumulados: reporte.usuarioReportadoReportes ?? 1,
+    acuerdosCerrados: reporte.usuarioReportadoAcuerdos ?? 0,
+    estadoCuenta: 'Con reportes'
+  };
 
   const avisoAsociado =
     reporte.tipo === 'Aviso'
@@ -81,7 +77,7 @@ export default function DetalleReportePage() {
 
   const portadaUrl = obtenerPortadaAviso(
     avisoAsociado || {
-      id: reporte.elementoId || 'av-117',
+      id: reporte.elementoId,
       titulo: reporte.elementoTitulo
     }
   );
@@ -185,9 +181,7 @@ export default function DetalleReportePage() {
     });
   };
 
-  const nombreCortoReportado = (
-    reporte.usuarioReportadoNombre || 'Kevin Bustamante'
-  )
+  const nombreCortoReportado = (reporte.usuarioReportadoNombre || '')
     .split(' ')
     .slice(0, 2)
     .join(' ');
@@ -250,13 +244,11 @@ export default function DetalleReportePage() {
                 </div>
               </div>
 
-              {reporte.tipo === 'Aviso' ? (
+              {reporte.tipo === 'Aviso' && avisoAsociado ? (
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  onClick={() =>
-                    navigate(`/aviso/${avisoAsociado?.id || 'av-117'}`)
-                  }
+                  onClick={() => navigate(`/aviso/${avisoAsociado.id}`)}
                 >
                   Ver aviso completo
                 </button>
@@ -286,39 +278,36 @@ export default function DetalleReportePage() {
               Reportado por:{' '}
               <strong>
                 {reporte.reportanteNombreCompleto || reporte.reportanteNombre}
-              </strong>{' '}
-              · {reporte.reportanteCarrera || 'Ing. de Sistemas'} ·{' '}
-              {reporte.reportanteReputacion || 4.6} ★ (comprador confiable)
+              </strong>
+              {reporte.reportanteCarrera ? ` · ${reporte.reportanteCarrera}` : ''}
+              {reporte.reportanteReputacion
+                ? ` · ${reporte.reportanteReputacion} ★`
+                : ''}
             </div>
           </div>
 
           <div className="adm-section-block">
             <span className="label-upper">
-              HISTORIAL DE ESTE ELEMENTO Y DEL VENDEDOR
+              HISTORIAL DE REPORTES DEL USUARIO
             </span>
 
             <div className="adm-timeline-list">
-              <div className="adm-timeline-item">
-                <span className="adm-timeline-dot adm-timeline-dot--green" />
-                <span>
-                  02/09/2026 · 19:00 — {nombreCortoReportado} publicó el aviso.
-                </span>
-              </div>
-
-              <div className="adm-timeline-item">
-                <span className="adm-timeline-dot adm-timeline-dot--orange" />
-                <span>
-                  03/09/2026 · 21:14 — Recibió el reporte R-1038 por «Pide pagos
-                  fuera del campus» (en revisión).
-                </span>
-              </div>
-
-              {otrosReportesUsuario.slice(0, 1).map((otro) => (
-                <div key={otro.id} className="adm-timeline-item">
-                  <span className="adm-timeline-dot adm-timeline-dot--red" />
+              {avisoAsociado && (
+                <div className="adm-timeline-item">
+                  <span className="adm-timeline-dot adm-timeline-dot--green" />
                   <span>
-                    {otro.fecha} · {otro.hora} — Recibió el reporte {otro.id}{' '}
-                    sobre su perfil ({otro.motivo.toLowerCase()}).
+                    {avisoAsociado.fechaPublicacion} — {nombreCortoReportado}{' '}
+                    publicó el aviso.
+                  </span>
+                </div>
+              )}
+
+              {otrosReportesUsuario.map((otro) => (
+                <div key={otro.id} className="adm-timeline-item">
+                  <span className="adm-timeline-dot adm-timeline-dot--orange" />
+                  <span>
+                    {otro.fecha} · {otro.hora} — Recibió el reporte {otro.id} (
+                    {otro.motivo.toLowerCase()} · {otro.estado.toLowerCase()}).
                   </span>
                 </div>
               ))}
@@ -346,6 +335,7 @@ export default function DetalleReportePage() {
               <textarea
                 rows={4}
                 className="form-textarea"
+                placeholder="Describe el sustento de la acción de moderación..."
                 value={notaBitacora}
                 onChange={(e) => setNotaBitacora(e.target.value)}
               />

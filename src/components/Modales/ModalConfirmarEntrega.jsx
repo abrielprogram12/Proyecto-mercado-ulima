@@ -7,7 +7,7 @@ export default function ModalConfirmarEntrega({
   acuerdo,
   onConfirmar
 }) {
-  if (!abierto) return null;
+  if (!abierto || !acuerdo) return null;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -16,9 +16,10 @@ export default function ModalConfirmarEntrega({
           <h3 className="modal-title">¿Confirmas que la entrega se realizó?</h3>
         </div>
         <p className="text-aux" style={{ marginBottom: '20px' }}>
-          Acuerdo {acuerdo?.id || 'A-2201'} · {acuerdo?.puntoEncuentro || 'Patio del pabellón H'} ·{' '}
-          {acuerdo?.fechaEncuentro || '01/09/2026'} · {formatearPrecio(acuerdo?.montoAcordado || 34)}.
-          Al confirmar, el aviso pasa a vendido.
+          Acuerdo {acuerdo.id}
+          {acuerdo.puntoEncuentro ? ` · ${acuerdo.puntoEncuentro}` : ''}
+          {acuerdo.fechaEncuentro ? ` · ${acuerdo.fechaEncuentro}` : ''} ·{' '}
+          {formatearPrecio(acuerdo.montoAcordado)}. Al confirmar, el aviso pasa a vendido.
         </p>
         <div className="modal-footer">
           <button type="button" className="btn btn-tertiary" onClick={onClose}>

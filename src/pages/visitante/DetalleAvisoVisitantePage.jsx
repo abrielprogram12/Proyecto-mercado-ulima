@@ -3,10 +3,12 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useAviso } from '../../context/AvisoContext';
 import { useAuth } from '../../context/AuthContext';
 import { useReporte } from '../../context/ReporteContext';
+import { useCalificacion } from '../../context/CalificacionContext';
 import { formatearPrecio, obtenerIniciales } from '../../data/contratoDatos';
 import { obtenerFotosEnriquecidasAviso } from '../../data/imagenesDatos';
 import GaleriaFotos from '../../components/GaleriaFotos/GaleriaFotos';
 import BadgeEstado from '../../components/BadgeEstado/BadgeEstado';
+import EstadoVacio from '../../components/EstadoVacio/EstadoVacio';
 import Notificacion from '../../components/Notificacion/Notificacion';
 import ModalReporte from '../../components/Modales/ModalReporte';
 import './visitante.css';
@@ -14,23 +16,39 @@ import './visitante.css';
 export default function DetalleAvisoVisitantePage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { obtenerAvisoPorId, avisos } = useAviso();
+  const { obtenerAvisoPorId } = useAviso();
   const { obtenerUsuarioPorId } = useAuth();
   const { crearReporte } = useReporte();
+  const { esVendedorConfiable } = useCalificacion();
 
   const [modalReporteAbierto, setModalReporteAbierto] = useState(false);
   const [notificacion, setNotificacion] = useState(null);
 
-  const aviso = obtenerAvisoPorId(id) || avisos[0];
+  const aviso = obtenerAvisoPorId(id);
   const vendedor = obtenerUsuarioPorId(aviso?.vendedorId);
 
   if (!aviso) {
-    return null;
+    return (
+      <div className="page-container">
+        <EstadoVacio
+          icono="🔍"
+          titulo="Aviso no encontrado"
+          descripcion="La publicación que buscas no existe o fue retirada del catálogo."
+          textoBoton="Volver al catálogo"
+          rutaBoton="/catalogo"
+        />
+      </div>
+    );
   }
 
+  const partesNombreVendedor = (aviso.vendedorNombre || '').split(' ');
   const inicialesVendedor = vendedor
     ? obtenerIniciales(vendedor.nombres, vendedor.apellidos)
-    : 'RQ';
+    : obtenerIniciales(partesNombreVendedor[0], partesNombreVendedor[1]);
+
+  const confiable = vendedor
+    ? esVendedorConfiable(vendedor.acuerdosCerrados, vendedor.reputacion)
+    : false;
 
   const fotosGaleria = obtenerFotosEnriquecidasAviso(aviso);
 
@@ -174,23 +192,29 @@ export default function DetalleAvisoVisitantePage() {
                     ? `${vendedor.nombres} ${vendedor.apellidos}`
                     : aviso.vendedorNombre}
                 </strong>
-                <span className="text-aux">
-                  {vendedor?.carrera || 'Administración'} ·{' '}
-                  {(vendedor?.ciclo || 'cuarto').toLowerCase()} ciclo · en el tablón
-                  desde 03/2026
-                </span>
+                {vendedor && (
+                  <span className="text-aux">
+                    {vendedor.carrera}
+                    {vendedor.ciclo
+                      ? ` · ${vendedor.ciclo.toLowerCase()} ciclo`
+                      : ''}
+                    {vendedor.antiguedadTexto
+                      ? ` · ${vendedor.antiguedadTexto}`
+                      : ''}
+                  </span>
+                )}
               </div>
             </div>
 
             <div className="vis-vendedor-reputacion">
               <span>
-                <strong>{vendedor?.reputacion || '4.8'}</strong>{' '}
+                <strong>{vendedor?.reputacion ?? '—'}</strong>{' '}
                 <span className="vis-estrellas">★★★★★</span>{' '}
                 <span className="text-aux">
-                  · {vendedor?.acuerdosCerrados || 12} acuerdos cerrados
+                  · {vendedor?.acuerdosCerrados ?? 0} acuerdos cerrados
                 </span>
               </span>
-              <BadgeEstado estado="Vendedor confiable" />
+              {confiable && <BadgeEstado estado="Vendedor confiable" />}
             </div>
 
             <Link to={`/vendedor/${aviso.vendedorId}`} className="vis-link-fuerte">

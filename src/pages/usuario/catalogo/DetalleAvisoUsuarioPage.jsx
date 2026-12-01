@@ -1,22 +1,22 @@
 import { useState, useMemo } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useAviso } from '../../../context/AvisoContext';
 import { useOferta } from '../../../context/OfertaContext';
 import { useReporte } from '../../../context/ReporteContext';
-import { formatearPrecio, obtenerIniciales } from '../../../data/contratoDatos';
+import { obtenerIniciales } from '../../../data/contratoDatos';
 import { obtenerFotosEnriquecidasAviso } from '../../../data/imagenesDatos';
 import GaleriaFotos from '../../../components/GaleriaFotos/GaleriaFotos';
-import BadgeEstado from '../../../components/BadgeEstado/BadgeEstado';
 import TarjetaAviso from '../../../components/TarjetaAviso/TarjetaAviso';
+import EstadoVacio from '../../../components/EstadoVacio/EstadoVacio';
 import Notificacion from '../../../components/Notificacion/Notificacion';
 import ModalOferta from '../../../components/Modales/ModalOferta';
 import ModalReporte from '../../../components/Modales/ModalReporte';
+import PanelCompraAviso from './PanelCompraAviso';
 import './catalogo.css';
 
 export default function DetalleAvisoUsuarioPage() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const { usuarioActual, obtenerUsuarioPorId } = useAuth();
   const { obtenerAvisoPorId, avisos, toggleFavorito, esFavorito } = useAviso();
   const { ofertas, enviarOferta, retirarOferta } = useOferta();
@@ -26,7 +26,7 @@ export default function DetalleAvisoUsuarioPage() {
   const [modalReporteAbierto, setModalReporteAbierto] = useState(false);
   const [notificacion, setNotificacion] = useState(null);
 
-  const aviso = obtenerAvisoPorId(id) || avisos[0];
+  const aviso = obtenerAvisoPorId(id);
   const vendedor = obtenerUsuarioPorId(aviso?.vendedorId);
 
   const esPropioAviso = Boolean(
@@ -57,28 +57,43 @@ export default function DetalleAvisoUsuarioPage() {
       .slice(0, 3);
   }, [avisos, aviso]);
 
-  if (!aviso) return null;
+  if (!aviso) {
+    return (
+      <div className="page-container">
+        <EstadoVacio
+          icono="🔍"
+          titulo="Aviso no encontrado"
+          descripcion="La publicación que intentas consultar no existe o fue retirada del catálogo."
+          textoBoton="Volver al catálogo"
+          rutaBoton="/catalogo"
+        />
+      </div>
+    );
+  }
 
   const enFavoritos = usuarioActual
     ? esFavorito(usuarioActual.id, aviso.id)
     : false;
 
+  const partesVendedor = (aviso.vendedorNombre || '').split(' ');
   const inicialesVendedor = vendedor
     ? obtenerIniciales(vendedor.nombres, vendedor.apellidos)
-    : 'RQ';
+    : obtenerIniciales(partesVendedor[0], partesVendedor[1]);
 
   const fotosGaleria = obtenerFotosEnriquecidasAviso(aviso);
 
   const handleConfirmarOferta = ({ monto, mensaje }) => {
+    if (!usuarioActual) {
+      setNotificacion({
+        tipo: 'error',
+        mensaje: 'Debes iniciar sesión para enviar una oferta.'
+      });
+      return;
+    }
+
     const res = enviarOferta({
       aviso,
-      comprador: usuarioActual || {
-        id: 'u-2',
-        nombres: 'Diego Alonso',
-        apellidos: 'Vargas Huamán',
-        carrera: 'Ing. de Sistemas',
-        reputacion: 4.6
-      },
+      comprador: usuarioActual,
       monto,
       mensaje
     });
@@ -201,251 +216,22 @@ export default function DetalleAvisoUsuarioPage() {
           )}
         </div>
 
-        <div className="cat-pila-derecha">
-          <div className="card-surface cat-tarjeta-ficha">
-            <div className="cat-espacio-abajo">
-              <BadgeEstado estado={aviso.estado} />
-            </div>
-
-            <h1 className="title-screen cat-espacio-abajo">{aviso.titulo}</h1>
-
-            <div className="price-text cat-precio-grande">
-              {formatearPrecio(aviso.precio)}
-            </div>
-
-            {(esVendido || esPausado) ? (
-              <div>
-                <div className="card-surface cat-aviso-cerrado">
-                  {esVendido
-                    ? `Este artículo ya se entregó mediante un acuerdo en el campus el ${
-                        aviso.fechaVenta || '21/08/2026'
-                      }.`
-                    : 'El vendedor pausó temporalmente este aviso. No admite ofertas por ahora.'}
-                </div>
-
-                <button
-                  type="button"
-                  className="btn btn-primary cat-btn-bloque"
-                  disabled
-                >
-                  {esVendido
-                    ? 'Aviso cerrado — no admite ofertas'
-                    : 'Aviso pausado temporalmente'}
-                </button>
-
-                <Link
-                  to={`/catalogo?curso=${encodeURIComponent(
-                    aviso.curso || ''
-                  )}`}
-                  className="btn btn-secondary cat-btn-bloque"
-                >
-                  Ver avisos similares de {aviso.curso || aviso.categoria}
-                </Link>
-              </div>
-            ) : esPropioAviso ? (
-              <div>
-                <div className="cat-oferta-activa-box">
-                  <div className="cat-oferta-activa-head">
-                    <BadgeEstado
-                      estado="Tu publicación"
-                      variante="info"
-                    />
-                    <span className="text-aux">
-                      {aviso.ofertasCount || 0}{' '}
-                      {(aviso.ofertasCount || 0) === 1
-                        ? 'oferta recibida'
-                        : 'ofertas recibidas'}
-                    </span>
-                  </div>
-                  <p className="cat-oferta-activa-nota">
-                    Eres el vendedor de este artículo. Desde aquí puedes editar
-                    sus datos, actualizar las fotografías o revisar las ofertas
-                    que te envíen otros estudiantes.
-                  </p>
-                  <div className="cat-oferta-activa-botones">
-                    <Link
-                      to={`/editar-aviso/${aviso.id}`}
-                      className="btn btn-outline btn-sm"
-                    >
-                      Editar aviso
-                    </Link>
-                    <Link
-                      to={`/aviso/${aviso.id}/fotografias`}
-                      className="btn btn-outline btn-sm"
-                    >
-                      Fotografías
-                    </Link>
-                    <Link to="/ofertas" className="btn btn-primary btn-sm">
-                      Ver ofertas recibidas
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div>
-                {aviso.aceptaOfertas && (
-                  <p className="text-aux cat-nota-minimo">
-                    Acepta ofertas desde{' '}
-                    <strong>{formatearPrecio(aviso.montoMinimo)}</strong> · 1
-                    oferta activa por comprador
-                  </p>
-                )}
-
-                {ofertaActivaUsuario ? (
-                  <>
-                    <div className="cat-oferta-activa-box">
-                      <div className="cat-oferta-activa-head">
-                        <BadgeEstado
-                          estado={
-                            ofertaActivaUsuario.estado === 'Contraofertada'
-                              ? 'Contraoferta del vendedor'
-                              : 'Tu oferta está activa'
-                          }
-                          variante={
-                            ofertaActivaUsuario.estado === 'Contraofertada'
-                              ? 'warning'
-                              : 'info'
-                          }
-                        />
-                        <span className="text-aux">
-                          Enviada el {ofertaActivaUsuario.fecha}
-                        </span>
-                      </div>
-
-                      <div className="cat-oferta-activa-monto">
-                        <strong className="price-text cat-precio-oferta">
-                          {formatearPrecio(
-                            ofertaActivaUsuario.estado === 'Contraofertada' &&
-                              ofertaActivaUsuario.montoContraoferta
-                              ? ofertaActivaUsuario.montoContraoferta
-                              : ofertaActivaUsuario.monto
-                          )}
-                        </strong>{' '}
-                        <span className="text-aux">
-                          {ofertaActivaUsuario.estado === 'Contraofertada'
-                            ? `propuesta del vendedor (tú ofertaste ${formatearPrecio(
-                                ofertaActivaUsuario.monto
-                              )})`
-                            : '· esperando respuesta del vendedor'}
-                        </span>
-                      </div>
-
-                      <p className="cat-oferta-activa-nota">
-                        {ofertaActivaUsuario.estado === 'Contraofertada'
-                          ? 'El vendedor te envió una contraoferta. Entra al hilo para aceptarla, proponer otro monto o rechazarla.'
-                          : 'Solo puedes tener una oferta activa por aviso. Si deseas cambiar el monto, retira esta oferta antes de que el vendedor responda.'}
-                      </p>
-
-                      <div className="cat-oferta-activa-botones">
-                        <Link
-                          to={`/ofertas/${ofertaActivaUsuario.id}/hilo`}
-                          className="btn btn-primary btn-sm"
-                        >
-                          {ofertaActivaUsuario.estado === 'Contraofertada'
-                            ? 'Responder contraoferta'
-                            : 'Ver hilo'}
-                        </Link>
-                        {ofertaActivaUsuario.estado === 'Enviada' && (
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            onClick={handleRetirarOfertaActiva}
-                          >
-                            Retirar oferta
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      className="btn btn-primary cat-btn-bloque"
-                      disabled
-                    >
-                      Ya tienes una oferta activa
-                    </button>
-                    <span className="field-hint cat-hint-retirar">
-                      {ofertaActivaUsuario.estado === 'Contraofertada'
-                        ? 'Responde la contraoferta desde el hilo de negociación.'
-                        : 'Retira tu oferta actual si quieres enviar un monto distinto.'}
-                    </span>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn btn-primary cat-btn-bloque"
-                    onClick={() => setModalOfertaAbierto(true)}
-                  >
-                    Ofertar
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  className="btn btn-secondary cat-btn-favorito"
-                  onClick={() =>
-                    usuarioActual && toggleFavorito(usuarioActual.id, aviso.id)
-                  }
-                >
-                  {enFavoritos
-                    ? '♥ Guardado en favoritos'
-                    : '♡ Guardar en favoritos'}
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="card-surface cat-tarjeta-vendedor">
-            <span className="label-upper">Vendedor</span>
-            <div className="cat-vendedor-fila">
-              <div className="cat-vendedor-izq">
-                <div className="cat-avatar">
-                  {vendedor?.fotoPerfil ? (
-                    <img
-                      src={vendedor.fotoPerfil}
-                      alt={vendedor.nombres}
-                      className="media-img-cover"
-                    />
-                  ) : (
-                    inicialesVendedor
-                  )}
-                </div>
-                <div>
-                  <strong className="cat-vendedor-nombre">
-                    {vendedor
-                      ? `${vendedor.nombres} ${vendedor.apellidos}`
-                      : aviso.vendedorNombre}
-                  </strong>
-                  <span className="text-aux">
-                    {vendedor?.carrera || 'Administración'} ·{' '}
-                    {vendedor?.reputacion || 4.8} ★ ·{' '}
-                    {vendedor?.acuerdosCerrados || 12} acuerdos
-                  </span>
-                </div>
-              </div>
-
-              <Link
-                to={`/vendedor/${aviso.vendedorId}`}
-                className="cat-link-fuerte"
-              >
-                Ver perfil →
-              </Link>
-            </div>
-          </div>
-
-          {!esPropioAviso && (
-            <div className="card-surface cat-reportar-card">
-              <span className="text-aux">¿Algo no cuadra con este aviso?</span>
-              <button
-                type="button"
-                className="btn btn-tertiary btn-sm cat-btn-peligro-texto"
-                onClick={() => setModalReporteAbierto(true)}
-              >
-                Reportar
-              </button>
-            </div>
-          )}
-        </div>
+        <PanelCompraAviso
+          aviso={aviso}
+          vendedor={vendedor}
+          inicialesVendedor={inicialesVendedor}
+          esPropioAviso={esPropioAviso}
+          esVendido={esVendido}
+          esPausado={esPausado}
+          ofertaActivaUsuario={ofertaActivaUsuario}
+          enFavoritos={enFavoritos}
+          onAbrirModalOferta={() => setModalOfertaAbierto(true)}
+          onRetirarOfertaActiva={handleRetirarOfertaActiva}
+          onToggleFavorito={() =>
+            usuarioActual && toggleFavorito(usuarioActual.id, aviso.id)
+          }
+          onAbrirModalReporte={() => setModalReporteAbierto(true)}
+        />
       </div>
 
       <ModalOferta

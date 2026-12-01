@@ -6,6 +6,7 @@ import { useReporte } from '../../../context/ReporteContext';
 import { obtenerIniciales } from '../../../data/contratoDatos';
 import BadgeEstado from '../../../components/BadgeEstado/BadgeEstado';
 import Estrellas from '../../../components/Estrellas/Estrellas';
+import EstadoVacio from '../../../components/EstadoVacio/EstadoVacio';
 import Notificacion from '../../../components/Notificacion/Notificacion';
 import ModalReporte from '../../../components/Modales/ModalReporte';
 import {
@@ -26,22 +27,34 @@ export default function PerfilReputacionPage() {
   const [modalReporteAbierto, setModalReporteAbierto] = useState(false);
   const [notificacion, setNotificacion] = useState(null);
 
-  const usuario =
-    obtenerUsuarioPorId(id || 'u-1') || obtenerUsuarioPorId('u-1');
+  const usuario = obtenerUsuarioPorId(id);
 
   const recibidas = useMemo(() => {
-    return calificaciones.filter(
-      (c) => c.receptorId === (usuario?.id || 'u-1')
-    );
+    if (!usuario) return [];
+    return calificaciones.filter((c) => c.receptorId === usuario.id);
   }, [calificaciones, usuario]);
 
   const comentariosFiltrados = useMemo(() => {
     return filtrarCalificacionesPorPuntaje(recibidas, filtroPuntaje);
   }, [recibidas, filtroPuntaje]);
 
+  if (!usuario) {
+    return (
+      <div className="page-container">
+        <EstadoVacio
+          icono="★"
+          titulo="Perfil de reputación no encontrado"
+          descripcion="No existe un usuario con el identificador solicitado."
+          textoBoton="Volver al catálogo"
+          rutaBoton="/catalogo"
+        />
+      </div>
+    );
+  }
+
   const confiable = esVendedorConfiable(
-    usuario?.acuerdosCerrados || 12,
-    usuario?.reputacion || 4.8
+    usuario.acuerdosCerrados ?? 0,
+    usuario.reputacion ?? 0
   );
 
   const handleEnviarReporte = ({ motivo, descripcion }) => {
@@ -79,31 +92,32 @@ export default function PerfilReputacionPage() {
       <div className="card-surface rep-profile-hero">
         <div className="rep-profile-hero-left">
           <div className="striped-placeholder rep-profile-avatar">
-            {usuario?.fotoPerfil ? (
+            {usuario.fotoPerfil ? (
               <img
                 src={usuario.fotoPerfil}
                 alt={`${usuario.nombres} ${usuario.apellidos}`}
                 className="media-img-cover"
               />
             ) : (
-              obtenerIniciales(usuario?.nombres, usuario?.apellidos)
+              obtenerIniciales(usuario.nombres, usuario.apellidos)
             )}
           </div>
           <div>
             <div className="rep-profile-name-row">
               <h1 className="title-screen">
-                {usuario?.nombres} {usuario?.apellidos}
+                {usuario.nombres} {usuario.apellidos}
               </h1>
               {confiable && <BadgeEstado estado="Vendedora confiable" />}
             </div>
             <p className="text-aux">
-              {usuario?.carrera} · {(usuario?.ciclo || 'Cuarto').toLowerCase()}{' '}
-              ciclo · {usuario?.antiguedadTexto}
+              {usuario.carrera}
+              {usuario.ciclo ? ` · ${usuario.ciclo.toLowerCase()} ciclo` : ''}
+              {usuario.antiguedadTexto ? ` · ${usuario.antiguedadTexto}` : ''}
             </p>
           </div>
         </div>
 
-        {usuarioActual?.id !== usuario?.id && (
+        {usuarioActual?.id !== usuario.id && (
           <button
             type="button"
             className="btn btn-tertiary btn-sm rep-btn-danger-text"
@@ -118,12 +132,12 @@ export default function PerfilReputacionPage() {
         <div className="card-surface rep-stats-card">
           <div className="rep-score-header">
             <strong className="rep-score-big">
-              {usuario?.reputacion || 4.8}
+              {usuario.reputacion ?? 0}
             </strong>
             <div>
-              <Estrellas valor={5} tamano="md" />
+              <Estrellas valor={Math.round(usuario.reputacion ?? 0)} tamano="md" />
               <span className="text-aux rep-score-count">
-                {usuario?.totalCalificaciones || recibidas.length || 11} calificaciones recibidas
+                {usuario.totalCalificaciones ?? recibidas.length} calificaciones recibidas
               </span>
             </div>
           </div>
@@ -143,13 +157,13 @@ export default function PerfilReputacionPage() {
           <div className="rep-metrics-two-col">
             <div>
               <strong className="rep-metric-number">
-                {usuario?.acuerdosCerrados || 12}
+                {usuario.acuerdosCerrados ?? 0}
               </strong>
               <span className="text-aux">acuerdos cerrados</span>
             </div>
             <div>
               <strong className="rep-metric-number">
-                {usuario?.entregasConfirmadasPct || 100} %
+                {usuario.entregasConfirmadasPct ?? 0} %
               </strong>
               <span className="text-aux">entregas confirmadas</span>
             </div>
@@ -189,47 +203,51 @@ export default function PerfilReputacionPage() {
             </div>
           </div>
 
-          <div className="rep-reviews-list">
-            {comentariosFiltrados.map((cal) => {
-              const ini = obtenerInicialesDeNombre(cal.emisorNombre);
-              return (
-                <div key={cal.id} className="rep-review-item">
-                  <div className="rep-review-top">
-                    <div className="rep-review-author">
-                      <div className="rep-review-avatar">{ini}</div>
-                      <div>
-                        <strong className="rep-review-author-name">
-                          {cal.emisorNombre}
-                        </strong>
-                        <span className="text-aux">
-                          {cal.emisorCarrera} ·{' '}
-                          {cal.rolReceptorEnAcuerdo || 'compradora'} · acuerdo{' '}
-                          {cal.acuerdoId}
+          {comentariosFiltrados.length === 0 ? (
+            <p className="text-aux">No hay comentarios para el filtro seleccionado.</p>
+          ) : (
+            <div className="rep-reviews-list">
+              {comentariosFiltrados.map((cal) => {
+                const ini = obtenerInicialesDeNombre(cal.emisorNombre);
+                return (
+                  <div key={cal.id} className="rep-review-item">
+                    <div className="rep-review-top">
+                      <div className="rep-review-author">
+                        <div className="rep-review-avatar">{ini}</div>
+                        <div>
+                          <strong className="rep-review-author-name">
+                            {cal.emisorNombre}
+                          </strong>
+                          <span className="text-aux">
+                            {cal.emisorCarrera} ·{' '}
+                            {cal.rolReceptorEnAcuerdo || 'compradora'} · acuerdo{' '}
+                            {cal.acuerdoId}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="rep-review-right">
+                        <Estrellas valor={cal.puntaje} tamano="sm" />
+                        <span className="text-aux rep-review-date">
+                          {cal.fecha}
                         </span>
                       </div>
                     </div>
 
-                    <div className="rep-review-right">
-                      <Estrellas valor={cal.puntaje} tamano="sm" />
-                      <span className="text-aux rep-review-date">
-                        {cal.fecha}
-                      </span>
-                    </div>
+                    <p className="rep-review-text">{cal.comentario}</p>
                   </div>
-
-                  <p className="rep-review-text">{cal.comentario}</p>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
       <ModalReporte
         abierto={modalReporteAbierto}
         onClose={() => setModalReporteAbierto(false)}
-        tituloElemento={`${usuario?.nombres} ${usuario?.apellidos}`}
-        subtituloElemento={`${usuario?.correo} · ${usuario?.carrera}`}
+        tituloElemento={`${usuario.nombres} ${usuario.apellidos}`}
+        subtituloElemento={`${usuario.correo} · ${usuario.carrera}`}
         onEnviarReporte={handleEnviarReporte}
       />
     </div>

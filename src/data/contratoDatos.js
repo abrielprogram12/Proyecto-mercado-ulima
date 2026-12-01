@@ -1,4 +1,3 @@
-
 export const CATEGORIAS = [
   'Libros de texto',
   'Calculadoras',
@@ -111,17 +110,96 @@ export const ROLES_USUARIO = {
   ADMIN: 'admin'
 };
 
+export const PLAZO_DIAS_OFERTA = 7;
+export const PLAZO_DIAS_EDICION_CALIFICACION = 7;
+
 export const STORAGE_KEYS = {
   AUTH_USER: 'tablon_ulima_auth_user_v1',
   USUARIOS: 'tablon_ulima_usuarios_v1',
   AVISOS: 'tablon_ulima_avisos_v1',
   FAVORITOS: 'tablon_ulima_favoritos_v1',
-  OFERTAS: 'tablon_ulima_ofertas_v1',
+  OFERTAS: 'tablon_ulima_ofertas_v2',
   ACUERDOS: 'tablon_ulima_acuerdos_v1',
-  CALIFICACIONES: 'tablon_ulima_calificaciones_v1',
+  CALIFICACIONES: 'tablon_ulima_calificaciones_v2',
   REPORTES: 'tablon_ulima_reportes_v1',
   CORREO_RECORDADO: 'tablon_ulima_correo_recordado_v1'
 };
+
+const MESES_ES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre'
+];
+
+const dosDigitos = (n) => String(n).padStart(2, '0');
+
+export function formatearFechaDDMMYYYY(fecha = new Date()) {
+  const d = fecha instanceof Date ? fecha : new Date(fecha);
+  return `${dosDigitos(d.getDate())}/${dosDigitos(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+export function obtenerFechaActual() {
+  return formatearFechaDDMMYYYY(new Date());
+}
+
+export function obtenerHoraActual() {
+  const d = new Date();
+  return `${dosDigitos(d.getHours())}:${dosDigitos(d.getMinutes())}`;
+}
+
+export function obtenerFechaHoraActual() {
+  return `${obtenerFechaActual()} · ${obtenerHoraActual()}`;
+}
+
+export function obtenerAntiguedadActual(fecha = new Date()) {
+  const d = fecha instanceof Date ? fecha : new Date(fecha);
+  return `en el tablón desde ${MESES_ES[d.getMonth()]} de ${d.getFullYear()}`;
+}
+
+export function parsearFechaDDMMYYYY(texto = '') {
+  if (!texto || typeof texto !== 'string') return null;
+  const soloFecha = texto.split('·')[0].trim();
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(soloFecha);
+  if (!match) return null;
+  const dia = Number(match[1]);
+  const mes = Number(match[2]) - 1;
+  const anio = Number(match[3]);
+  const fecha = new Date(anio, mes, dia);
+  if (
+    fecha.getFullYear() !== anio ||
+    fecha.getMonth() !== mes ||
+    fecha.getDate() !== dia
+  ) {
+    return null;
+  }
+  fecha.setHours(0, 0, 0, 0);
+  return fecha;
+}
+
+export function sumarDiasFecha(fechaTexto, dias = 0) {
+  const base = parsearFechaDDMMYYYY(fechaTexto) || new Date();
+  const resultado = new Date(base);
+  resultado.setDate(resultado.getDate() + Number(dias));
+  return formatearFechaDDMMYYYY(resultado);
+}
+
+export function calcularDiasDesde(fechaTexto, referencia = new Date()) {
+  const origen = parsearFechaDDMMYYYY(fechaTexto);
+  if (!origen) return 0;
+  const hoy = new Date(referencia);
+  hoy.setHours(0, 0, 0, 0);
+  const diffMs = hoy.getTime() - origen.getTime();
+  return Math.floor(diffMs / (1000 * 60 * 60 * 24));
+}
 
 export function formatearPrecio(monto) {
   const numero = Number(monto || 0);

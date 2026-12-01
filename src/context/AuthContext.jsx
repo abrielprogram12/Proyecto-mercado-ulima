@@ -1,6 +1,11 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { usuariosIniciales } from '../data/usuariosData';
-import { STORAGE_KEYS, ROLES_USUARIO } from '../data/contratoDatos';
+import {
+  STORAGE_KEYS,
+  ROLES_USUARIO,
+  obtenerFechaActual,
+  obtenerAntiguedadActual
+} from '../data/contratoDatos';
 
 const AuthContext = createContext(null);
 
@@ -175,13 +180,13 @@ export function AuthProvider({ children }) {
 
     const nuevoUsuario = {
       id: `u-${Date.now()}`,
-      nombres: nombres.trim(),
-      apellidos: apellidos.trim(),
+      nombres: (nombres || '').trim(),
+      apellidos: (apellidos || '').trim(),
       correo: correoLimpio,
       password,
       carrera,
       ciclo,
-      telefono: '987 654 321',
+      telefono: '',
       puntoEncuentroPreferido: 'Biblioteca',
       rol: ROLES_USUARIO.USUARIO,
       estadoCuenta: 'Activa',
@@ -191,8 +196,8 @@ export function AuthProvider({ children }) {
       avisosPublicadosCount: 0,
       entregasConfirmadasPct: 100,
       tiempoRespuesta: '1 d',
-      fechaRegistro: '16/10/2026',
-      antiguedadTexto: 'en el tablón desde octubre de 2026',
+      fechaRegistro: obtenerFechaActual(),
+      antiguedadTexto: obtenerAntiguedadActual(),
       reportesAcumulados: 0,
       verificado: true
     };
@@ -299,7 +304,7 @@ export function AuthProvider({ children }) {
         )
       );
       if (usuarioActual && usuarioActual.correo.toLowerCase() === correoLimpio) {
-        setUsuarioActual((prev) => ({ ...prev, password: nuevaPassword }));
+        setUsuarioActual({ ...usuarioActual, password: nuevaPassword });
       }
     }
 
@@ -309,28 +314,8 @@ export function AuthProvider({ children }) {
     };
   };
 
-  const cambiarSesionPrueba = (claveSesion) => {
-    if (claveSesion === 'visitante') {
-      setUsuarioActual(null);
-      return null;
-    }
-    const mapa = {
-      rosa: 'u-1',
-      diego: 'u-2',
-      admin: 'u-admin'
-    };
-    const idBuscado = mapa[claveSesion] || claveSesion;
-    const encontrado =
-      usuarios.find((u) => u.id === idBuscado) ||
-      usuariosIniciales.find((u) => u.id === idBuscado);
-    if (encontrado) {
-      setUsuarioActual(encontrado);
-      return encontrado;
-    }
-    return null;
-  };
-
   const obtenerUsuarioPorId = (id) => {
+    if (!id) return null;
     return usuarios.find((u) => u.id === id) || null;
   };
 
@@ -350,7 +335,6 @@ export function AuthProvider({ children }) {
         cambiarPassword,
         solicitarEnlaceRecuperacion,
         restablecerPassword,
-        cambiarSesionPrueba,
         obtenerUsuarioPorId,
         obtenerCorreoRecordado
       }}

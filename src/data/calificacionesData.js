@@ -1,3 +1,12 @@
+import {
+  obtenerFechaActual,
+  sumarDiasFecha,
+  PLAZO_DIAS_EDICION_CALIFICACION
+} from './contratoDatos';
+
+const hoy = obtenerFechaActual();
+const fechaReciente = sumarDiasFecha(hoy, -2);
+const venceReciente = sumarDiasFecha(fechaReciente, PLAZO_DIAS_EDICION_CALIFICACION);
 
 export const calificacionesIniciales = [
   {
@@ -14,8 +23,8 @@ export const calificacionesIniciales = [
     puntaje: 5,
     aspectos: ['Puntualidad', 'Producto como se describía'],
     comentario: 'Llegó cinco minutos antes al patio del pabellón H y todo salió sin problemas. La recomiendo.',
-    fecha: '01/09/2026',
-    editableHasta: '08/09/2026',
+    fecha: fechaReciente,
+    editableHasta: venceReciente,
     dentroDePlazo: true
   },
   {
@@ -69,6 +78,7 @@ export const calificacionesIniciales = [
     aspectos: ['Puntualidad', 'Producto como se describía'],
     comentario: 'Llegó cinco minutos antes al patio del pabellón H y las escuadras estaban impecables.',
     fecha: '01/09/2026',
+    editableHasta: '08/09/2026',
     dentroDePlazo: false
   },
   {
@@ -86,6 +96,7 @@ export const calificacionesIniciales = [
     aspectos: ['Puntualidad', 'Buena comunicación'],
     comentario: 'El libro estaba tal como lo describió y respondió rápido cada mensaje del hilo.',
     fecha: '17/08/2026',
+    editableHasta: '24/08/2026',
     dentroDePlazo: false
   },
   {
@@ -103,6 +114,7 @@ export const calificacionesIniciales = [
     aspectos: ['Buena comunicación'],
     comentario: 'Aceptó mi contraoferta sin problema y coordinamos en un día.',
     fecha: '09/08/2026',
+    editableHasta: '16/08/2026',
     dentroDePlazo: false
   },
   {
@@ -120,6 +132,7 @@ export const calificacionesIniciales = [
     aspectos: ['Flexibilidad con el horario'],
     comentario: 'Todo bien, aunque tuvimos que reprogramar el encuentro una vez.',
     fecha: '02/08/2026',
+    editableHasta: '09/08/2026',
     dentroDePlazo: false
   },
   {
@@ -137,6 +150,7 @@ export const calificacionesIniciales = [
     aspectos: ['Puntualidad', 'Flexibilidad con el horario'],
     comentario: 'Me esperó en la Biblioteca aunque llegué tarde por una clase. Muy amable.',
     fecha: '21/07/2026',
+    editableHasta: '28/07/2026',
     dentroDePlazo: false
   }
 ];

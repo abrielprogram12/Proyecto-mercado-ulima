@@ -32,16 +32,19 @@ export default function OfertasRecibidasPage() {
   const navigate = useNavigate();
 
   const [filtroEstado, setFiltroEstado] = useState('Todas');
+  const [ordenMonto, setOrdenMonto] = useState('monto_desc');
   const [notificacion, setNotificacion] = useState(null);
   const [ofertaEnContraoferta, setOfertaEnContraoferta] = useState(null);
 
-  const usuarioId = usuarioActual?.id || 'u-1';
+  const usuarioId = usuarioActual?.id;
 
   const recibidas = useMemo(() => {
+    if (!usuarioId) return [];
     return ofertas.filter((o) => o.vendedorId === usuarioId);
   }, [ofertas, usuarioId]);
 
   const enviadasCount = useMemo(() => {
+    if (!usuarioId) return 0;
     return ofertas.filter((o) => o.compradorId === usuarioId).length;
   }, [ofertas, usuarioId]);
 
@@ -54,8 +57,8 @@ export default function OfertasRecibidasPage() {
   }, [recibidas, filtroEstado]);
 
   const gruposPorAviso = useMemo(() => {
-    return agruparOfertasPorAviso(recibidasFiltradas);
-  }, [recibidasFiltradas]);
+    return agruparOfertasPorAviso(recibidasFiltradas, ordenMonto);
+  }, [recibidasFiltradas, ordenMonto]);
 
   const handleAceptar = (oferta) => {
     const otrasRechazadas = ofertas.filter(
@@ -68,11 +71,16 @@ export default function OfertasRecibidasPage() {
     const resAcuerdo = crearAcuerdoDesdeOferta(oferta, {
       otrasOfertasRechazadas: otrasRechazadas
     });
-    const codigoAcuerdo = resAcuerdo.ok
-      ? resAcuerdo.acuerdo.id
-      : oferta.acuerdoId || 'A-2314';
 
-    const res = aceptarOferta(oferta.id, codigoAcuerdo, oferta.monto);
+    if (!resAcuerdo.ok) {
+      setNotificacion({
+        tipo: 'error',
+        mensaje: resAcuerdo.error
+      });
+      return;
+    }
+
+    const res = aceptarOferta(oferta.id, resAcuerdo.acuerdo.id, oferta.monto);
     if (res.ok) {
       navigate(`/acuerdo-generado/${res.acuerdoId}`);
     }
@@ -95,7 +103,7 @@ export default function OfertasRecibidasPage() {
       mensaje,
       autorNombre: usuarioActual
         ? `${usuarioActual.nombres.split(' ')[0]} ${usuarioActual.apellidos.split(' ')[0]}`
-        : 'Vendedora',
+        : ofertaEnContraoferta.vendedorNombre,
       rolAutor: 'vendedor'
     });
     setOfertaEnContraoferta(null);
@@ -144,9 +152,18 @@ export default function OfertasRecibidasPage() {
           ))}
         </div>
 
-        <span className="text-aux">
-          Agrupadas por aviso · mejor oferta destacada
-        </span>
+        <div className="cat-orden-grupo">
+          <span className="text-aux">Ordenar por</span>
+          <select
+            className="form-select cat-select-orden"
+            value={ordenMonto}
+            onChange={(e) => setOrdenMonto(e.target.value)}
+          >
+            <option value="monto_desc">Mayor monto</option>
+            <option value="monto_asc">Menor monto</option>
+            <option value="recientes">Más recientes</option>
+          </select>
+        </div>
       </div>
 
       {gruposPorAviso.length === 0 ? (
@@ -228,9 +245,11 @@ export default function OfertasRecibidasPage() {
                       onContraofertar={(o) => setOfertaEnContraoferta(o)}
                       onRechazar={handleRechazar}
                       onVerHilo={(o) => navigate(`/ofertas/${o.id}/hilo`)}
-                      onIrAcuerdo={(o) =>
-                        navigate(`/acuerdos/${o.acuerdoId || 'A-2201'}`)
-                      }
+                      onIrAcuerdo={(o) => {
+                        if (o.acuerdoId) {
+                          navigate(`/acuerdos/${o.acuerdoId}`);
+                        }
+                      }}
                     />
                   ))}
                 </div>

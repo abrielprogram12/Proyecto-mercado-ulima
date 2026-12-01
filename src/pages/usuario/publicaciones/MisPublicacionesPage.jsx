@@ -34,7 +34,8 @@ export default function MisPublicacionesPage() {
   const [estadoSugeridoModal, setEstadoSugeridoModal] = useState('Vendido');
 
   const misAvisos = useMemo(() => {
-    const idVendedor = usuarioActual?.id || 'u-1';
+    const idVendedor = usuarioActual?.id;
+    if (!idVendedor) return [];
     return avisos.filter((a) => a.vendedorId === idVendedor);
   }, [avisos, usuarioActual]);
 
