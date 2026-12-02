@@ -1,7 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
-import { ofertasIniciales } from '../data/ofertasData';
+import { ofertasApi } from '../services/api';
 import {
-  STORAGE_KEYS,
   PLAZO_DIAS_OFERTA,
   formatearPrecio,
   obtenerFechaActual,
@@ -39,40 +38,50 @@ export function evaluarVencimientoOferta(oferta) {
   };
 }
 
-function normalizarListaOfertas(lista = []) {
-  return lista.map(evaluarVencimientoOferta);
-}
-
 export function OfertaProvider({ children }) {
-  const [ofertas, setOfertas] = useState(() => {
-    try {
-      const guardado = localStorage.getItem(STORAGE_KEYS.OFERTAS);
-      if (guardado) {
-        const parsed = JSON.parse(guardado);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return normalizarListaOfertas(parsed);
-        }
-      }
-    } catch (err) {
-      console.error('Error leyendo ofertas de localStorage:', err);
-    }
-    return normalizarListaOfertas(ofertasIniciales);
-  });
+  const [ofertas, setOfertas] = useState([]);
+  const [cargandoOfertas, setCargandoOfertas] = useState(true);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.OFERTAS, JSON.stringify(ofertas));
-    } catch (err) {
-      console.error('Error guardando ofertas en localStorage:', err);
-    }
-  }, [ofertas]);
+    let cancelado = false;
+
+    const cargarOfertas = async () => {
+      try {
+        setCargandoOfertas(true);
+        const lista = await ofertasApi.findAll();
+        if (!cancelado && Array.isArray(lista)) {
+          const evaluadas = lista.map((item) => {
+            if (item.estado === 'Vencida') return item;
+            const tieneFechaVencimientoExplicita = Boolean(item.fechaVencimiento);
+            if (!tieneFechaVencimientoExplicita) {
+              return {
+                ...item,
+                fechaVencimiento: sumarDiasFecha(item.fecha, PLAZO_DIAS_OFERTA)
+              };
+            }
+            return evaluarVencimientoOferta(item);
+          });
+          setOfertas(evaluadas);
+        }
+      } catch (err) {
+        console.error('Error cargando ofertas desde el API:', err);
+      } finally {
+        if (!cancelado) setCargandoOfertas(false);
+      }
+    };
+
+    cargarOfertas();
+    return () => {
+      cancelado = true;
+    };
+  }, []);
 
   const obtenerOfertaPorId = (id) => {
     if (!id) return null;
     return ofertas.find((o) => o.id === id) || null;
   };
 
-  const enviarOferta = ({ aviso, comprador, monto, mensaje }) => {
+  const enviarOferta = async ({ aviso, comprador, monto, mensaje }) => {
     if (!aviso || !comprador?.id) {
       return { ok: false, error: 'Debes iniciar sesión para enviar una oferta.' };
     }
@@ -110,7 +119,7 @@ export function OfertaProvider({ children }) {
     const fechaHoraActual = obtenerFechaHoraActual();
     const fechaVencimiento = sumarDiasFecha(fechaHoy, PLAZO_DIAS_OFERTA);
 
-    const nueva = {
+    const payload = {
       id: `of-${Date.now()}`,
       avisoId: aviso.id,
       avisoTitulo: aviso.titulo,
@@ -142,15 +151,28 @@ export function OfertaProvider({ children }) {
       ]
     };
 
-    setOfertas((prev) => [nueva, ...prev]);
-    return {
-      ok: true,
-      oferta: nueva,
-      mensaje: `Éxito. Tu oferta de ${formatearPrecio(montoNum)} se envió. Te avisaremos cuando el vendedor responda.`
-    };
+    try {
+      const creada = await ofertasApi.create(payload);
+      const conVencimiento = { ...creada, fechaVencimiento };
+      setOfertas((prev) => [conVencimiento, ...prev]);
+      return {
+        ok: true,
+        oferta: conVencimiento,
+        mensaje: `Éxito. Tu oferta de ${formatearPrecio(montoNum)} se envió. Te avisaremos cuando el vendedor responda.`
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'No se pudo registrar la oferta en el servidor.'
+      };
+    }
   };
 
-  const aceptarOferta = (ofertaId, codigoAcuerdoExterno, montoFinalAcordado) => {
+  const aceptarOferta = async (
+    ofertaId,
+    codigoAcuerdoExterno,
+    montoFinalAcordado
+  ) => {
     const objetivo = obtenerOfertaPorId(ofertaId);
     if (!objetivo) {
       return { ok: false, error: 'No se encontró la oferta.' };
@@ -163,17 +185,20 @@ export function OfertaProvider({ children }) {
 
     const codigoAcuerdo = codigoAcuerdoExterno || objetivo.acuerdoId || null;
     if (!codigoAcuerdo) {
-      return { ok: false, error: 'No se pudo asociar un código de acuerdo válido.' };
+      return {
+        ok: false,
+        error: 'No se pudo asociar un código de acuerdo válido.'
+      };
     }
 
-    const otrasRechazadas = ofertas.filter(
+    const competidoras = ofertas.filter(
       (o) =>
         o.id !== ofertaId &&
         o.avisoId === objetivo.avisoId &&
         (o.estado === 'Enviada' || o.estado === 'Contraofertada')
-    ).length;
+    );
 
-    const ofertaAceptada = {
+    const ofertaAceptadaPayload = {
       ...objetivo,
       monto: montoCerrado,
       estado: 'Aceptada',
@@ -181,51 +206,66 @@ export function OfertaProvider({ children }) {
       mensaje: `aceptada por ${formatearPrecio(montoCerrado)}`
     };
 
-    setOfertas((prev) =>
-      prev.map((o) => {
-        if (o.id === ofertaId) return ofertaAceptada;
-        if (
-          o.avisoId === objetivo.avisoId &&
-          (o.estado === 'Enviada' || o.estado === 'Contraofertada')
-        ) {
-          return {
-            ...o,
+    try {
+      const [aceptadaGuardada, ...competidorasGuardadas] = await Promise.all([
+        ofertasApi.update(ofertaId, ofertaAceptadaPayload),
+        ...competidoras.map((comp) =>
+          ofertasApi.update(comp.id, {
+            ...comp,
             estado: 'Rechazada',
             mensaje: 'Rechazada automáticamente al aceptarse otra oferta'
-          };
-        }
-        return o;
-      })
-    );
+          })
+        )
+      ]);
 
-    return {
-      ok: true,
-      acuerdoId: codigoAcuerdo,
-      oferta: ofertaAceptada,
-      otrasOfertasRechazadas: otrasRechazadas,
-      mensaje: `Oferta aceptada. Se generó el acuerdo ${codigoAcuerdo}.`
-    };
+      const mapaActualizadas = new Map([
+        [aceptadaGuardada.id, aceptadaGuardada],
+        ...competidorasGuardadas.map((c) => [c.id, c])
+      ]);
+
+      setOfertas((prev) => prev.map((o) => mapaActualizadas.get(o.id) || o));
+
+      return {
+        ok: true,
+        acuerdoId: codigoAcuerdo,
+        oferta: aceptadaGuardada,
+        otrasOfertasRechazadas: competidoras.length,
+        mensaje: `Oferta aceptada. Se generó el acuerdo ${codigoAcuerdo}.`
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'No se pudo actualizar la oferta aceptada en el servidor.'
+      };
+    }
   };
 
-  const rechazarOferta = (ofertaId) => {
+  const rechazarOferta = async (ofertaId) => {
     const objetivo = obtenerOfertaPorId(ofertaId);
     if (!objetivo) {
       return { ok: false, error: 'No se encontró la oferta a rechazar.' };
     }
 
-    const ofertaRechazada = { ...objetivo, estado: 'Rechazada' };
-    setOfertas((prev) =>
-      prev.map((o) => (o.id === ofertaId ? ofertaRechazada : o))
-    );
+    try {
+      const actualizada = await ofertasApi.update(ofertaId, {
+        ...objetivo,
+        estado: 'Rechazada'
+      });
+      setOfertas((prev) =>
+        prev.map((o) => (o.id === ofertaId ? actualizada : o))
+      );
 
-    return {
-      ok: true,
-      oferta: ofertaRechazada,
-      mensaje: 'La negociación fue rechazada y se notificó a la contraparte.'
-    };
+      return {
+        ok: true,
+        oferta: actualizada,
+        mensaje: 'La negociación fue rechazada y se notificó a la contraparte.'
+      };
+    } catch {
+      return { ok: false, error: 'No se pudo rechazar la oferta en el servidor.' };
+    }
   };
 
-  const enviarContraoferta = (
+  const enviarContraoferta = async (
     ofertaId,
     { monto, mensaje, autorNombre, rolAutor = 'vendedor' }
   ) => {
@@ -241,7 +281,9 @@ export function OfertaProvider({ children }) {
 
     const nombreAutorFinal =
       autorNombre ||
-      (rolAutor === 'vendedor' ? objetivo.vendedorNombre : objetivo.compradorNombre);
+      (rolAutor === 'vendedor'
+        ? objetivo.vendedorNombre
+        : objetivo.compradorNombre);
 
     const nuevoMov = {
       id: `m-${Date.now()}`,
@@ -258,7 +300,7 @@ export function OfertaProvider({ children }) {
       fechaHora: fechaHoraActual
     };
 
-    const ofertaActualizada =
+    const payload =
       rolAutor === 'comprador'
         ? {
             ...objetivo,
@@ -277,40 +319,55 @@ export function OfertaProvider({ children }) {
             movimientos: [...(objetivo.movimientos || []), nuevoMov]
           };
 
-    setOfertas((prev) =>
-      prev.map((o) => (o.id === ofertaId ? ofertaActualizada : o))
-    );
+    try {
+      const actualizada = await ofertasApi.update(ofertaId, payload);
+      setOfertas((prev) =>
+        prev.map((o) => (o.id === ofertaId ? actualizada : o))
+      );
 
-    return {
-      ok: true,
-      oferta: ofertaActualizada,
-      mensaje:
-        rolAutor === 'comprador'
-          ? `Éxito. Se envió tu nueva propuesta de ${formatearPrecio(montoNum)} al vendedor.`
-          : `Éxito. Se envió tu contraoferta de ${formatearPrecio(montoNum)} al comprador.`
-    };
+      return {
+        ok: true,
+        oferta: actualizada,
+        mensaje:
+          rolAutor === 'comprador'
+            ? `Éxito. Se envió tu nueva propuesta de ${formatearPrecio(montoNum)} al vendedor.`
+            : `Éxito. Se envió tu contraoferta de ${formatearPrecio(montoNum)} al comprador.`
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'No se pudo enviar la contraoferta al servidor.'
+      };
+    }
   };
 
-  const retirarOferta = (ofertaId) => {
+  const retirarOferta = async (ofertaId) => {
     const objetivo = obtenerOfertaPorId(ofertaId);
     if (!objetivo || objetivo.estado !== 'Enviada') {
       return {
         ok: false,
-        error: 'Solo puedes retirar tu oferta mientras el vendedor no haya respondido.'
+        error:
+          'Solo puedes retirar tu oferta mientras el vendedor no haya respondido.'
       };
     }
 
-    setOfertas((prev) => prev.filter((o) => o.id !== ofertaId));
-    return {
-      ok: true,
-      mensaje: 'Oferta retirada. Puedes enviar una nueva cuando quieras.'
-    };
+    try {
+      await ofertasApi.remove(ofertaId);
+      setOfertas((prev) => prev.filter((o) => o.id !== ofertaId));
+      return {
+        ok: true,
+        mensaje: 'Oferta retirada. Puedes enviar una nueva cuando quieras.'
+      };
+    } catch {
+      return { ok: false, error: 'No se pudo retirar la oferta en el servidor.' };
+    }
   };
 
   return (
     <OfertaContext.Provider
       value={{
         ofertas,
+        cargandoOfertas,
         setOfertas,
         obtenerOfertaPorId,
         enviarOferta,

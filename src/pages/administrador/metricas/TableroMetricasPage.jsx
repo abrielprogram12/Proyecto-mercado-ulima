@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useReporte } from '../../../context/ReporteContext';
 import {
   OPCIONES_PERIODO_METRICAS,
-  obtenerClaseAnchoPorcentaje,
   obtenerClaseColorOferta
 } from '../adminUtils';
 import '../admin.css';
@@ -25,7 +24,7 @@ export default function TableroMetricasPage() {
         <div>
           <h1 className="title-screen">Tablero de métricas</h1>
           <p className="text-aux adm-header-subtitle">
-            Actividad del tablón en {datos.etiqueta.toLowerCase()} (05/08/2026 – 04/09/2026).
+            Actividad del tablón en {datos.etiqueta.toLowerCase()} ({datos.rangoTexto}).
           </p>
         </div>
 
@@ -92,9 +91,8 @@ export default function TableroMetricasPage() {
                 <span>{cat.nombre}</span>
                 <div className="adm-cat-bar-track">
                   <div
-                    className={`adm-cat-bar-fill ${obtenerClaseAnchoPorcentaje(
-                      cat.porcentaje
-                    )}`}
+                    className="adm-cat-bar-fill"
+                    style={{ width: `${cat.porcentaje}%` }}
                   />
                 </div>
                 <span className="adm-cat-count">{cat.cantidad}</span>

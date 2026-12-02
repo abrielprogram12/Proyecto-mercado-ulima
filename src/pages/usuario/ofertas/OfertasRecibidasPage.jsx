@@ -60,7 +60,7 @@ export default function OfertasRecibidasPage() {
     return agruparOfertasPorAviso(recibidasFiltradas, ordenMonto);
   }, [recibidasFiltradas, ordenMonto]);
 
-  const handleAceptar = (oferta) => {
+  const handleAceptar = async (oferta) => {
     const otrasRechazadas = ofertas.filter(
       (o) =>
         o.id !== oferta.id &&
@@ -68,7 +68,7 @@ export default function OfertasRecibidasPage() {
         (o.estado === 'Enviada' || o.estado === 'Contraofertada')
     ).length;
 
-    const resAcuerdo = crearAcuerdoDesdeOferta(oferta, {
+    const resAcuerdo = await crearAcuerdoDesdeOferta(oferta, {
       otrasOfertasRechazadas: otrasRechazadas
     });
 
@@ -80,14 +80,14 @@ export default function OfertasRecibidasPage() {
       return;
     }
 
-    const res = aceptarOferta(oferta.id, resAcuerdo.acuerdo.id, oferta.monto);
+    const res = await aceptarOferta(oferta.id, resAcuerdo.acuerdo.id, oferta.monto);
     if (res.ok) {
       navigate(`/acuerdo-generado/${res.acuerdoId}`);
     }
   };
 
-  const handleRechazar = (oferta) => {
-    const res = rechazarOferta(oferta.id);
+  const handleRechazar = async (oferta) => {
+    const res = await rechazarOferta(oferta.id);
     if (res.ok) {
       setNotificacion({
         tipo: 'advertencia',
@@ -96,9 +96,9 @@ export default function OfertasRecibidasPage() {
     }
   };
 
-  const handleConfirmarContraoferta = ({ monto, mensaje }) => {
+  const handleConfirmarContraoferta = async ({ monto, mensaje }) => {
     if (!ofertaEnContraoferta) return;
-    const res = enviarContraoferta(ofertaEnContraoferta.id, {
+    const res = await enviarContraoferta(ofertaEnContraoferta.id, {
       monto,
       mensaje,
       autorNombre: usuarioActual

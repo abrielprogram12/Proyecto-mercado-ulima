@@ -96,21 +96,21 @@ export default function DetalleAcuerdoPage() {
         : { tipo: 'error', mensaje: resultado.error }
     );
 
-  const alConfirmarEntrega = () => {
-    const resultado = confirmarEntrega(acuerdo.id, usuarioId);
+  const alConfirmarEntrega = async () => {
+    const resultado = await confirmarEntrega(acuerdo.id, usuarioId);
     cerrarModal();
     notificar(resultado, resultado.cerrado ? 'exito' : 'info');
   };
 
-  const alCancelar = ({ motivo, comentario }) => {
-    const resultado = cancelarAcuerdo(acuerdo.id, usuarioId, { motivo, comentario });
+  const alCancelar = async ({ motivo, comentario }) => {
+    const resultado = await cancelarAcuerdo(acuerdo.id, usuarioId, { motivo, comentario });
     cerrarModal();
     if (!resultado.ok) return notificar(resultado);
     navigate('/acuerdos', { state: { notificacion: { tipo: 'exito', mensaje: resultado.mensaje } } });
   };
 
-  const alModificar = () => {
-    const resultado = reabrirCoordinacion(acuerdo.id, usuarioId);
+  const alModificar = async () => {
+    const resultado = await reabrirCoordinacion(acuerdo.id, usuarioId);
     cerrarModal();
     if (!resultado.ok) return notificar(resultado);
     navigate(`/acuerdos/${acuerdo.id}/coordinar`, {
@@ -118,8 +118,8 @@ export default function DetalleAcuerdoPage() {
     });
   };
 
-  const alReportar = ({ motivo, descripcion }) => {
-    const resultado = crearReporte({
+  const alReportar = async ({ motivo, descripcion }) => {
+    const resultado = await crearReporte({
       tipo: 'Usuario',
       elementoId: contraparte.id,
       elementoTitulo: contraparte.nombre,

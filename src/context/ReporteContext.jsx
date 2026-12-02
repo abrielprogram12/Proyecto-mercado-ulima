@@ -1,158 +1,57 @@
 import { createContext, useContext, useState, useEffect } from 'react';
-import { reportesIniciales } from '../data/reportesData';
+import { reportesApi } from '../services/api';
 import {
-  STORAGE_KEYS,
+  CATEGORIAS,
+  PUNTOS_ENCUENTRO,
   obtenerFechaActual,
-  obtenerHoraActual
+  obtenerHoraActual,
+  sumarDiasFecha,
+  calcularDiasDesde,
+  parsearFechaDDMMYYYY
 } from '../data/contratoDatos';
+import { useAviso } from './AvisoContext';
+import { useOferta } from './OfertaContext';
+import { useAcuerdo } from './AcuerdoContext';
 
 const ReporteContext = createContext(null);
 
-const METRICAS_POR_PERIODO = {
-  '7dias': {
-    etiqueta: 'Últimos 7 días',
-    kpis: [
-      { etiqueta: 'AVISOS ACTIVOS', valor: '124', tendencia: '+6 en 7 días' },
-      { etiqueta: 'ACUERDOS CERRADOS', valor: '19', tendencia: '+14 % vs. sem. ant.' },
-      { etiqueta: 'OFERTAS ENVIADAS', valor: '68', tendencia: '28 % aceptadas' },
-      { etiqueta: 'TIEMPO AL ACUERDO', valor: '1.9 d', tendencia: 'mediana en 7 días' },
-      { etiqueta: 'REPORTES ABIERTOS', valor: '5', tendencia: '3 nuevos · 2 en rev.', alerta: true }
-    ],
-    categorias: [
-      { nombre: 'Libros de texto', cantidad: 52, porcentaje: 100 },
-      { nombre: 'Calculadoras y electrónica', cantidad: 26, porcentaje: 50 },
-      { nombre: 'Apuntes y separatas', cantidad: 21, porcentaje: 40 },
-      { nombre: 'Batas y laboratorio', cantidad: 12, porcentaje: 23 },
-      { nombre: 'Instrumentos y dibujo', cantidad: 8, porcentaje: 15 },
-      { nombre: 'Laptops y accesorios', cantidad: 5, porcentaje: 10 }
-    ],
-    puntosEncuentro: [
-      { puesto: 1, nombre: 'Biblioteca', acuerdos: 8, porcentaje: 42 },
-      { puesto: 2, nombre: 'Puerta 1', acuerdos: 5, porcentaje: 26 },
-      { puesto: 3, nombre: 'Cafetería E', acuerdos: 3, porcentaje: 16 },
-      { puesto: 4, nombre: 'Patio H', acuerdos: 2, porcentaje: 11 },
-      { puesto: 5, nombre: 'Explanada', acuerdos: 1, porcentaje: 5 }
-    ],
-    ofertasTotal: 68,
-    ofertasDesglose: [
-      { estado: 'Aceptadas', cantidad: 19, porcentaje: 28, color: '#2E6B3E' },
-      { estado: 'En contraoferta', cantidad: 14, porcentaje: 21, color: '#B8621B' },
-      { estado: 'Pendientes', cantidad: 12, porcentaje: 18, color: '#2B5B84' },
-      { estado: 'Rechazadas', cantidad: 23, porcentaje: 33, color: '#9E9388' }
-    ],
-    moderacion: [
-      { etiqueta: 'Reportes recibidos en el periodo', valor: '6' },
-      { etiqueta: 'Resueltos con retiro de aviso', valor: '2' },
-      { etiqueta: 'Resueltos con bloqueo de cuenta', valor: '1' },
-      { etiqueta: 'Descartados por improcedentes', valor: '1' },
-      { etiqueta: 'Tiempo mediano de resolución', valor: '5 h 40 min' }
-    ]
-  },
-  '30dias': {
-    etiqueta: 'Últimos 30 días',
-    kpis: [
-      { etiqueta: 'AVISOS ACTIVOS', valor: '124', tendencia: '+18 % vs. mes ant.' },
-      { etiqueta: 'ACUERDOS CERRADOS', valor: '86', tendencia: '+24 % vs. mes ant.' },
-      { etiqueta: 'OFERTAS ENVIADAS', valor: '312', tendencia: '28 % aceptadas' },
-      { etiqueta: 'TIEMPO AL ACUERDO', valor: '2.3 d', tendencia: 'mediana de cierre' },
-      { etiqueta: 'REPORTES ABIERTOS', valor: '5', tendencia: '3 nuevos · 2 en rev.', alerta: true }
-    ],
-    categorias: [
-      { nombre: 'Libros de texto', cantidad: 52, porcentaje: 100 },
-      { nombre: 'Calculadoras y electrónica', cantidad: 26, porcentaje: 50 },
-      { nombre: 'Apuntes y separatas', cantidad: 21, porcentaje: 40 },
-      { nombre: 'Batas y laboratorio', cantidad: 12, porcentaje: 23 },
-      { nombre: 'Instrumentos y dibujo', cantidad: 8, porcentaje: 15 },
-      { nombre: 'Laptops y accesorios', cantidad: 5, porcentaje: 10 }
-    ],
-    puntosEncuentro: [
-      { puesto: 1, nombre: 'Biblioteca', acuerdos: 34, porcentaje: 40 },
-      { puesto: 2, nombre: 'Puerta 1', acuerdos: 22, porcentaje: 26 },
-      { puesto: 3, nombre: 'Cafetería E', acuerdos: 14, porcentaje: 16 },
-      { puesto: 4, nombre: 'Patio H', acuerdos: 10, porcentaje: 12 },
-      { puesto: 5, nombre: 'Explanada', acuerdos: 6, porcentaje: 7 }
-    ],
-    ofertasTotal: 312,
-    ofertasDesglose: [
-      { estado: 'Aceptadas', cantidad: 86, porcentaje: 28, color: '#2E6B3E' },
-      { estado: 'En contraoferta', cantidad: 64, porcentaje: 21, color: '#B8621B' },
-      { estado: 'Pendientes', cantidad: 48, porcentaje: 15, color: '#2B5B84' },
-      { estado: 'Rechazadas', cantidad: 114, porcentaje: 36, color: '#9E9388' }
-    ],
-    moderacion: [
-      { etiqueta: 'Reportes recibidos en el periodo', valor: '19' },
-      { etiqueta: 'Resueltos con retiro de aviso', valor: '7' },
-      { etiqueta: 'Resueltos con bloqueo de cuenta', valor: '3' },
-      { etiqueta: 'Descartados por improcedentes', valor: '4' },
-      { etiqueta: 'Tiempo mediano de resolución', valor: '6 h 20 min' }
-    ]
-  },
-  todo: {
-    etiqueta: 'Todo el periodo (2026)',
-    kpis: [
-      { etiqueta: 'AVISOS ACTIVOS', valor: '124', tendencia: '412 históricos' },
-      { etiqueta: 'ACUERDOS CERRADOS', valor: '248', tendencia: '94 % entrega efectiva' },
-      { etiqueta: 'OFERTAS ENVIADAS', valor: '890', tendencia: '28 % aceptadas' },
-      { etiqueta: 'TIEMPO AL ACUERDO', valor: '2.5 d', tendencia: 'mediana histórica' },
-      { etiqueta: 'REPORTES ABIERTOS', valor: '5', tendencia: '3 nuevos · 2 en rev.', alerta: true }
-    ],
-    categorias: [
-      { nombre: 'Libros de texto', cantidad: 175, porcentaje: 100 },
-      { nombre: 'Calculadoras y electrónica', cantidad: 88, porcentaje: 50 },
-      { nombre: 'Apuntes y separatas', cantidad: 72, porcentaje: 41 },
-      { nombre: 'Batas y laboratorio', cantidad: 38, porcentaje: 22 },
-      { nombre: 'Instrumentos y dibujo', cantidad: 24, porcentaje: 14 },
-      { nombre: 'Laptops y accesorios', cantidad: 15, porcentaje: 9 }
-    ],
-    puntosEncuentro: [
-      { puesto: 1, nombre: 'Biblioteca', acuerdos: 98, porcentaje: 40 },
-      { puesto: 2, nombre: 'Puerta 1', acuerdos: 64, porcentaje: 26 },
-      { puesto: 3, nombre: 'Cafetería E', acuerdos: 40, porcentaje: 16 },
-      { puesto: 4, nombre: 'Patio H', acuerdos: 29, porcentaje: 12 },
-      { puesto: 5, nombre: 'Explanada', acuerdos: 17, porcentaje: 7 }
-    ],
-    ofertasTotal: 890,
-    ofertasDesglose: [
-      { estado: 'Aceptadas', cantidad: 248, porcentaje: 28, color: '#2E6B3E' },
-      { estado: 'En contraoferta', cantidad: 185, porcentaje: 21, color: '#B8621B' },
-      { estado: 'Pendientes', cantidad: 132, porcentaje: 15, color: '#2B5B84' },
-      { estado: 'Rechazadas', cantidad: 325, porcentaje: 36, color: '#9E9388' }
-    ],
-    moderacion: [
-      { etiqueta: 'Reportes recibidos en el periodo', valor: '54' },
-      { etiqueta: 'Resueltos con retiro de aviso', valor: '21' },
-      { etiqueta: 'Resueltos con bloqueo de cuenta', valor: '8' },
-      { etiqueta: 'Descartados por improcedentes', valor: '20' },
-      { etiqueta: 'Tiempo mediano de resolución', valor: '6 h 45 min' }
-    ]
-  }
-};
+function estaEnPeriodo(fechaTexto, diasLimite) {
+  if (!diasLimite) return true;
+  if (!parsearFechaDDMMYYYY(fechaTexto)) return true;
+  const dias = calcularDiasDesde(fechaTexto);
+  return dias <= diasLimite;
+}
 
 export function ReporteProvider({ children }) {
-  const [reportes, setReportes] = useState(() => {
-    try {
-      const guardado = localStorage.getItem(STORAGE_KEYS.REPORTES);
-      if (guardado) {
-        const parsed = JSON.parse(guardado);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const ids = new Set(parsed.map((r) => r.id));
-          const faltantes = reportesIniciales.filter((r) => !ids.has(r.id));
-          return [...parsed, ...faltantes];
-        }
-      }
-    } catch (err) {
-      console.error('Error leyendo reportes de localStorage:', err);
-    }
-    return reportesIniciales;
-  });
+  const { avisos } = useAviso();
+  const { ofertas } = useOferta();
+  const { acuerdos } = useAcuerdo();
+
+  const [reportes, setReportes] = useState([]);
+  const [cargandoReportes, setCargandoReportes] = useState(true);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.REPORTES, JSON.stringify(reportes));
-    } catch (err) {
-      console.error('Error guardando reportes en localStorage:', err);
-    }
-  }, [reportes]);
+    let cancelado = false;
+
+    const cargarReportes = async () => {
+      try {
+        setCargandoReportes(true);
+        const lista = await reportesApi.findAll();
+        if (!cancelado && Array.isArray(lista)) {
+          setReportes(lista);
+        }
+      } catch (err) {
+        console.error('Error cargando reportes desde el API:', err);
+      } finally {
+        if (!cancelado) setCargandoReportes(false);
+      }
+    };
+
+    cargarReportes();
+    return () => {
+      cancelado = true;
+    };
+  }, []);
 
   const obtenerReportePorId = (id) => {
     if (!id) return null;
@@ -164,7 +63,7 @@ export function ReporteProvider({ children }) {
     return reportes.filter((r) => r.usuarioReportadoId === usuarioId);
   };
 
-  const crearReporte = ({
+  const crearReporte = async ({
     tipo = 'Aviso',
     elementoId,
     elementoTitulo,
@@ -178,12 +77,13 @@ export function ReporteProvider({ children }) {
     if (!motivo || !descripcion || descripcion.trim().length < 30) {
       return {
         ok: false,
-        error: 'Faltan datos. Selecciona un motivo y describe el problema (mínimo 30 caracteres).'
+        error:
+          'Faltan datos. Selecciona un motivo y describe el problema (mínimo 30 caracteres).'
       };
     }
 
     const nuevoCodigo = `R-${1043 + reportes.length}`;
-    const nuevo = {
+    const payload = {
       id: nuevoCodigo,
       tipo,
       elementoId,
@@ -208,41 +108,63 @@ export function ReporteProvider({ children }) {
       notaBitacora: ''
     };
 
-    setReportes((prev) => [nuevo, ...prev]);
-    return {
-      ok: true,
-      reporte: nuevo,
-      mensaje: `Reporte enviado. Recibimos tu reporte ${nuevoCodigo}; te avisaremos cuando se resuelva.`
-    };
+    try {
+      const creado = await reportesApi.create(payload);
+      setReportes((prev) => [creado, ...prev]);
+      return {
+        ok: true,
+        reporte: creado,
+        mensaje: `Reporte enviado. Recibimos tu reporte ${creado.id}; te avisaremos cuando se resuelva.`
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'No se pudo enviar el reporte al servidor.'
+      };
+    }
   };
 
-  const iniciarRevision = (reporteId) => {
+  const iniciarRevision = async (reporteId) => {
     const objetivo = obtenerReportePorId(reporteId);
     if (!objetivo || objetivo.estado !== 'Nuevo') return;
 
-    setReportes((prev) =>
-      prev.map((r) =>
-        r.id === reporteId ? { ...r, estado: 'En revisión' } : r
-      )
-    );
+    try {
+      const actualizado = await reportesApi.update(reporteId, {
+        ...objetivo,
+        estado: 'En revisión'
+      });
+      setReportes((prev) =>
+        prev.map((r) => (r.id === reporteId ? actualizado : r))
+      );
+    } catch (err) {
+      console.error('Error actualizando revisión del reporte:', err);
+    }
   };
 
-  const guardarNotaBitacora = (reporteId, notaBitacora) => {
+  const guardarNotaBitacora = async (reporteId, notaBitacora) => {
     const objetivo = obtenerReportePorId(reporteId);
     if (!objetivo) {
       return { ok: false, error: 'No se encontró el reporte.' };
     }
 
-    setReportes((prev) =>
-      prev.map((r) => (r.id === reporteId ? { ...r, notaBitacora } : r))
-    );
-    return {
-      ok: true,
-      mensaje: 'Nota guardada en la bitácora del reporte.'
-    };
+    try {
+      const actualizado = await reportesApi.update(reporteId, {
+        ...objetivo,
+        notaBitacora
+      });
+      setReportes((prev) =>
+        prev.map((r) => (r.id === reporteId ? actualizado : r))
+      );
+      return {
+        ok: true,
+        mensaje: 'Nota guardada en la bitácora del reporte.'
+      };
+    } catch {
+      return { ok: false, error: 'No se pudo guardar la nota en el servidor.' };
+    }
   };
 
-  const resolverReporte = (reporteId, { accion, notaBitacora }) => {
+  const resolverReporte = async (reporteId, { accion, notaBitacora }) => {
     const objetivo = obtenerReportePorId(reporteId);
     if (!objetivo) {
       return { ok: false, error: 'No se encontró el reporte.' };
@@ -254,32 +176,35 @@ export function ReporteProvider({ children }) {
         ? 'Se retiró el aviso reportado tras verificar el incumplimiento de las normas.'
         : 'Se bloqueó la cuenta del usuario reportado por reincidencia.');
 
-    const fechaHoy = obtenerFechaActual();
+    try {
+      const actualizado = await reportesApi.update(reporteId, {
+        ...objetivo,
+        estado: 'Resuelto',
+        accionTomada: accion,
+        notaBitacora: notaFinal,
+        fechaResolucion: obtenerFechaActual()
+      });
 
-    setReportes((prev) =>
-      prev.map((r) =>
-        r.id === reporteId
-          ? {
-              ...r,
-              estado: 'Resuelto',
-              accionTomada: accion,
-              notaBitacora: notaFinal,
-              fechaResolucion: fechaHoy
-            }
-          : r
-      )
-    );
+      setReportes((prev) =>
+        prev.map((r) => (r.id === reporteId ? actualizado : r))
+      );
 
-    return {
-      ok: true,
-      mensaje:
-        accion === 'retirar_aviso'
-          ? `Reporte ${reporteId} resuelto. El aviso fue retirado del catálogo y se notificó a las partes.`
-          : `Reporte ${reporteId} resuelto. La cuenta fue bloqueada y se registró en la bitácora.`
-    };
+      return {
+        ok: true,
+        mensaje:
+          accion === 'retirar_aviso'
+            ? `Reporte ${reporteId} resuelto. El aviso fue retirado del catálogo y se notificó a las partes.`
+            : `Reporte ${reporteId} resuelto. La cuenta fue bloqueada y se registró en la bitácora.`
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'No se pudo resolver el reporte en el servidor.'
+      };
+    }
   };
 
-  const descartarReporte = (reporteId, notaBitacora) => {
+  const descartarReporte = async (reporteId, notaBitacora) => {
     const objetivo = obtenerReportePorId(reporteId);
     if (!objetivo) {
       return { ok: false, error: 'No se encontró el reporte.' };
@@ -289,26 +214,29 @@ export function ReporteProvider({ children }) {
       (notaBitacora || '').trim() ||
       'Reporte descartado tras revisar las evidencias; no infringe las normas del tablón.';
 
-    const fechaHoy = obtenerFechaActual();
+    try {
+      const actualizado = await reportesApi.update(reporteId, {
+        ...objetivo,
+        estado: 'Descartado',
+        accionTomada: 'descartado',
+        notaBitacora: notaFinal,
+        fechaResolucion: obtenerFechaActual()
+      });
 
-    setReportes((prev) =>
-      prev.map((r) =>
-        r.id === reporteId
-          ? {
-              ...r,
-              estado: 'Descartado',
-              accionTomada: 'descartado',
-              notaBitacora: notaFinal,
-              fechaResolucion: fechaHoy
-            }
-          : r
-      )
-    );
+      setReportes((prev) =>
+        prev.map((r) => (r.id === reporteId ? actualizado : r))
+      );
 
-    return {
-      ok: true,
-      mensaje: `Reporte ${reporteId} marcado como Descartado.`
-    };
+      return {
+        ok: true,
+        mensaje: `Reporte ${reporteId} marcado como Descartado.`
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'No se pudo descartar el reporte en el servidor.'
+      };
+    }
   };
 
   const obtenerConteosReportes = () => {
@@ -322,21 +250,189 @@ export function ReporteProvider({ children }) {
   };
 
   const obtenerMetricasPorPeriodo = (periodo = '30dias') => {
-    const base = METRICAS_POR_PERIODO[periodo] || METRICAS_POR_PERIODO['30dias'];
+    const hoy = obtenerFechaActual();
+    const diasLimite =
+      periodo === '7dias' ? 7 : periodo === '30dias' ? 30 : null;
+    const etiqueta =
+      periodo === '7dias'
+        ? 'Últimos 7 días'
+        : periodo === '30dias'
+        ? 'Últimos 30 días'
+        : 'Todo el periodo';
+    const rangoTexto = diasLimite
+      ? `${sumarDiasFecha(hoy, -diasLimite)} – ${hoy}`
+      : `Histórico hasta el ${hoy}`;
+
+    const avisosPeriodo = diasLimite
+      ? avisos.filter((a) => estaEnPeriodo(a.fechaPublicacion, diasLimite))
+      : avisos;
+    const avisosFuente = avisosPeriodo.length > 0 ? avisosPeriodo : avisos;
+
+    const ofertasPeriodo = diasLimite
+      ? ofertas.filter((o) => estaEnPeriodo(o.fecha, diasLimite))
+      : ofertas;
+    const ofertasFuente = ofertasPeriodo.length > 0 ? ofertasPeriodo : ofertas;
+
+    const acuerdosPeriodo = diasLimite
+      ? acuerdos.filter((ac) => estaEnPeriodo(ac.fechaGeneracion, diasLimite))
+      : acuerdos;
+    const acuerdosFuente =
+      acuerdosPeriodo.length > 0 ? acuerdosPeriodo : acuerdos;
+
+    const reportesPeriodo = diasLimite
+      ? reportes.filter((r) => estaEnPeriodo(r.fecha, diasLimite))
+      : reportes;
+
+    const avisosActivos = avisos.filter((a) => a.estado === 'Publicado').length;
+    const avisosVendidos = avisos.filter((a) => a.estado === 'Vendido').length;
+    const acuerdosCerrados = acuerdosFuente.filter(
+      (ac) => ac.estado === 'Entregado' || ac.estado === 'Acordado'
+    ).length;
+
+    const totalOfertas = ofertasFuente.length;
+    const cantAceptadas = ofertasFuente.filter(
+      (o) => o.estado === 'Aceptada'
+    ).length;
+    const cantContraoferta = ofertasFuente.filter(
+      (o) => o.estado === 'Contraofertada'
+    ).length;
+    const cantPendientes = ofertasFuente.filter(
+      (o) => o.estado === 'Enviada'
+    ).length;
+    const cantRechazadas = ofertasFuente.filter(
+      (o) => o.estado === 'Rechazada' || o.estado === 'Vencida'
+    ).length;
+
+    const pct = (n) =>
+      totalOfertas > 0 ? Math.round((n / totalOfertas) * 100) : 0;
+
+    const vendidosConFechas = avisos.filter(
+      (a) =>
+        a.estado === 'Vendido' &&
+        parsearFechaDDMMYYYY(a.fechaPublicacion) &&
+        parsearFechaDDMMYYYY(a.fechaVenta)
+    );
+    const promedioDiasVenta =
+      vendidosConFechas.length > 0
+        ? (
+            vendidosConFechas.reduce((acc, a) => {
+              const ini = parsearFechaDDMMYYYY(a.fechaPublicacion).getTime();
+              const fin = parsearFechaDDMMYYYY(a.fechaVenta).getTime();
+              return acc + Math.max(0, (fin - ini) / (1000 * 60 * 60 * 24));
+            }, 0) / vendidosConFechas.length
+          ).toFixed(1)
+        : '2.0';
+
     const conteos = obtenerConteosReportes();
     const abiertos = conteos.nuevos + conteos.enRevision;
 
+    const conteoPorCategoria = CATEGORIAS.map((nombre) => {
+      const cantidad = avisosFuente.filter(
+        (a) => a.categoria === nombre && a.estado !== 'Borrador'
+      ).length;
+      return { nombre, cantidad };
+    }).sort((a, b) => b.cantidad - a.cantidad);
+
+    const maxCategoria = Math.max(
+      1,
+      ...conteoPorCategoria.map((c) => c.cantidad)
+    );
+    const categorias = conteoPorCategoria.map((c) => ({
+      ...c,
+      porcentaje: Math.round((c.cantidad / maxCategoria) * 100)
+    }));
+
+    const acuerdosConPunto = acuerdosFuente.filter((ac) =>
+      Boolean(ac.puntoEncuentro)
+    );
+    const totalConPunto = Math.max(1, acuerdosConPunto.length);
+    const puntosEncuentro = PUNTOS_ENCUENTRO.map((nombre) => {
+      const cant = acuerdosConPunto.filter(
+        (ac) => ac.puntoEncuentro === nombre
+      ).length;
+      return {
+        nombre,
+        acuerdos: cant,
+        porcentaje: acuerdosConPunto.length > 0 ? Math.round((cant / totalConPunto) * 100) : 0
+      };
+    })
+      .sort((a, b) => b.acuerdos - a.acuerdos)
+      .map((item, idx) => ({ ...item, puesto: idx + 1 }));
+
     return {
-      ...base,
-      kpis: base.kpis.map((kpi, idx) =>
-        idx === 4
-          ? {
-              ...kpi,
-              valor: String(abiertos),
-              tendencia: `${conteos.nuevos} nuevos · ${conteos.enRevision} en rev.`
-            }
-          : kpi
-      )
+      etiqueta,
+      rangoTexto,
+      kpis: [
+        {
+          etiqueta: 'AVISOS ACTIVOS',
+          valor: String(avisosActivos),
+          tendencia: `${avisosVendidos} vendidos · ${avisos.length} totales`
+        },
+        {
+          etiqueta: 'ACUERDOS ACT./CERRADOS',
+          valor: String(acuerdosCerrados),
+          tendencia: `de ${acuerdosFuente.length} acuerdos registrados`
+        },
+        {
+          etiqueta: 'OFERTAS ENVIADAS',
+          valor: String(totalOfertas),
+          tendencia: `${pct(cantAceptadas)} % aceptadas`
+        },
+        {
+          etiqueta: 'TIEMPO HASTA VENTA',
+          valor: `${promedioDiasVenta} d`,
+          tendencia: 'promedio de cierre'
+        },
+        {
+          etiqueta: 'REPORTES ABIERTOS',
+          valor: String(abiertos),
+          tendencia: `${conteos.nuevos} nuevos · ${conteos.enRevision} en rev.`,
+          alerta: abiertos > 0
+        }
+      ],
+      categorias,
+      puntosEncuentro,
+      ofertasTotal: totalOfertas,
+      ofertasDesglose: [
+        {
+          estado: 'Aceptadas',
+          cantidad: cantAceptadas,
+          porcentaje: pct(cantAceptadas),
+          color: '#2E6B3E'
+        },
+        {
+          estado: 'En contraoferta',
+          cantidad: cantContraoferta,
+          porcentaje: pct(cantContraoferta),
+          color: '#B8621B'
+        },
+        {
+          estado: 'Pendientes',
+          cantidad: cantPendientes,
+          porcentaje: pct(cantPendientes),
+          color: '#2B5B84'
+        },
+        {
+          estado: 'Rechazadas',
+          cantidad: cantRechazadas,
+          porcentaje: pct(cantRechazadas),
+          color: '#9E9388'
+        }
+      ],
+      moderacion: [
+        {
+          etiqueta: 'Reportes recibidos',
+          valor: String(reportesPeriodo.length || reportes.length)
+        },
+        {
+          etiqueta: 'Resueltos',
+          valor: String(conteos.resueltos)
+        },
+        {
+          etiqueta: 'Descartados',
+          valor: String(conteos.descartados)
+        }
+      ]
     };
   };
 
@@ -344,6 +440,7 @@ export function ReporteProvider({ children }) {
     <ReporteContext.Provider
       value={{
         reportes,
+        cargandoReportes,
         setReportes,
         crearReporte,
         obtenerReportePorId,

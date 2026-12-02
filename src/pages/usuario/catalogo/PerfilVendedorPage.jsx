@@ -67,8 +67,8 @@ export default function PerfilVendedorPage() {
     vendedor.reputacion ?? 0
   );
 
-  const handleEnviarReporte = ({ motivo, descripcion }) => {
-    const res = crearReporte({
+  const handleEnviarReporte = async ({ motivo, descripcion }) => {
+    const res = await crearReporte({
       tipo: 'Usuario',
       elementoId: vendedor.id,
       elementoTitulo: `${vendedor.nombres} ${vendedor.apellidos}`,

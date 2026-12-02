@@ -23,7 +23,7 @@ export default function CalificarContrapartePage() {
   const navigate = useNavigate();
   const { usuarioActual, obtenerUsuarioPorId } = useAuth();
   const { obtenerAvisoPorId } = useAviso();
-  const { obtenerAcuerdoPorId, setAcuerdos } = useAcuerdo();
+  const { obtenerAcuerdoPorId, marcarAcuerdoCalificado } = useAcuerdo();
   const { calificaciones, publicarCalificacion } = useCalificacion();
 
   const [puntaje, setPuntaje] = useState(5);
@@ -100,7 +100,7 @@ export default function CalificarContrapartePage() {
     );
   };
 
-  const handlePublicar = (e) => {
+  const handlePublicar = async (e) => {
     e.preventDefault();
     if (!puntaje || puntaje < 1) {
       setErrorPuntaje('Selecciona un puntaje para publicar tu calificación.');
@@ -108,7 +108,7 @@ export default function CalificarContrapartePage() {
     }
     setErrorPuntaje('');
 
-    const res = publicarCalificacion({
+    const res = await publicarCalificacion({
       acuerdoId: acuerdo.id,
       avisoId: acuerdo.avisoId,
       avisoTitulo: acuerdo.avisoTitulo,
@@ -124,16 +124,17 @@ export default function CalificarContrapartePage() {
     });
 
     if (res.ok) {
-      setAcuerdos((prev) =>
-        prev.map((a) =>
-          a.id === acuerdo.id ? { ...a, pendienteCalificar: false } : a
-        )
-      );
+      await marcarAcuerdoCalificado(acuerdo.id);
       setNotificacion({
         tipo: 'exito',
         mensaje: res.mensaje
       });
       setTimeout(() => navigate('/calificaciones'), 1100);
+    } else {
+      setNotificacion({
+        tipo: 'error',
+        mensaje: res.error
+      });
     }
   };
 

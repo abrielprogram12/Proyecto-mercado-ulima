@@ -37,7 +37,7 @@ export default function RegistroPage() {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const errs = validarFormularioRegistro(formData, validarPasswordSegura);
     setErrores(errs);
@@ -46,7 +46,7 @@ export default function RegistroPage() {
       return;
     }
 
-    const res = registrarUsuario({
+    const res = await registrarUsuario({
       nombres: formData.nombres,
       apellidos: formData.apellidos,
       correo: formData.correo,

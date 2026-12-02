@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect } from 'react';
-import { usuariosIniciales } from '../data/usuariosData';
+import { usuariosApi } from '../services/api';
 import {
   STORAGE_KEYS,
   ROLES_USUARIO,
@@ -28,18 +28,8 @@ export function validarCorreoInstitucional(correo = '') {
 }
 
 export function AuthProvider({ children }) {
-  const [usuarios, setUsuarios] = useState(() => {
-    try {
-      const guardado = localStorage.getItem(STORAGE_KEYS.USUARIOS);
-      if (guardado) {
-        const parsed = JSON.parse(guardado);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (err) {
-      console.error('Error leyendo usuarios de localStorage:', err);
-    }
-    return usuariosIniciales;
-  });
+  const [usuarios, setUsuarios] = useState([]);
+  const [cargandoUsuarios, setCargandoUsuarios] = useState(true);
 
   const [usuarioActual, setUsuarioActual] = useState(() => {
     try {
@@ -56,12 +46,39 @@ export function AuthProvider({ children }) {
   const [intentosFallidos, setIntentosFallidos] = useState(0);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.USUARIOS, JSON.stringify(usuarios));
-    } catch (err) {
-      console.error('Error guardando usuarios en localStorage:', err);
-    }
-  }, [usuarios]);
+    let cancelado = false;
+
+    const cargarUsuarios = async () => {
+      try {
+        setCargandoUsuarios(true);
+        const lista = await usuariosApi.findAll();
+        if (!cancelado && Array.isArray(lista)) {
+          setUsuarios(lista);
+          setUsuarioActual((sesionPrevia) => {
+            if (!sesionPrevia) return null;
+            const fresco = lista.find((u) => u.id === sesionPrevia.id);
+            if (!fresco) return null;
+            if (
+              fresco.estadoCuenta === 'Bloqueado' ||
+              fresco.estadoCuenta === 'Bloqueada'
+            ) {
+              return null;
+            }
+            return fresco;
+          });
+        }
+      } catch (err) {
+        console.error('Error cargando usuarios desde el API:', err);
+      } finally {
+        if (!cancelado) setCargandoUsuarios(false);
+      }
+    };
+
+    cargarUsuarios();
+    return () => {
+      cancelado = true;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -97,43 +114,78 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const login = ({ correo, password, recordarme = false }) => {
+  const login = async ({ correo, password, recordarme = false }) => {
     const correoLimpio = (correo || '').trim().toLowerCase();
-    const usuario = usuarios.find((u) => u.correo.toLowerCase() === correoLimpio);
+    const existente = usuarios.find(
+      (u) => u.correo.toLowerCase() === correoLimpio
+    );
 
-    if (usuario && (usuario.estadoCuenta === 'Bloqueado' || usuario.estadoCuenta === 'Bloqueada')) {
+    if (
+      existente &&
+      (existente.estadoCuenta === 'Bloqueado' ||
+        existente.estadoCuenta === 'Bloqueada')
+    ) {
       return {
         ok: false,
         bloqueado: true,
-        error: 'Cuenta bloqueada. Tu cuenta ha sido suspendida por incumplir las normas del tablón y no puede iniciar sesión.'
+        error:
+          'Cuenta bloqueada. Tu cuenta ha sido suspendida por incumplir las normas del tablón y no puede iniciar sesión.'
       };
     }
 
-    if (!usuario || usuario.password !== password) {
+    try {
+      const usuario = await usuariosApi.login({
+        correo: correoLimpio,
+        password
+      });
+
+      if (
+        usuario.estadoCuenta === 'Bloqueado' ||
+        usuario.estadoCuenta === 'Bloqueada'
+      ) {
+        return {
+          ok: false,
+          bloqueado: true,
+          error:
+            'Cuenta bloqueada. Tu cuenta ha sido suspendida por incumplir las normas del tablón y no puede iniciar sesión.'
+        };
+      }
+
+      setIntentosFallidos(0);
+      guardarCorreoRecordado(correoLimpio, recordarme);
+      setUsuarioActual(usuario);
+      return {
+        ok: true,
+        usuario
+      };
+    } catch (err) {
+      if (!err.status) {
+        return {
+          ok: false,
+          intentosRestantes: 3,
+          error:
+            'No se pudo conectar con el servidor API. Verifica que el backend esté encendido.'
+        };
+      }
+
       const nuevosIntentos = intentosFallidos + 1;
       setIntentosFallidos(nuevosIntentos);
       const restantes = Math.max(0, 3 - (nuevosIntentos % 4));
       return {
         ok: false,
         intentosRestantes: restantes === 0 ? 3 : restantes,
-        error: `No pudimos ingresar. El correo o la contraseña no coinciden. Te quedan ${restantes === 0 ? 3 : restantes} intentos antes del bloqueo temporal.`
+        error: `No pudimos ingresar. El correo o la contraseña no coinciden. Te quedan ${
+          restantes === 0 ? 3 : restantes
+        } intentos antes del bloqueo temporal.`
       };
     }
-
-    setIntentosFallidos(0);
-    guardarCorreoRecordado(correoLimpio, recordarme);
-    setUsuarioActual(usuario);
-    return {
-      ok: true,
-      usuario
-    };
   };
 
   const logout = () => {
     setUsuarioActual(null);
   };
 
-  const registrarUsuario = ({
+  const registrarUsuario = async ({
     nombres,
     apellidos,
     correo,
@@ -178,7 +230,7 @@ export function AuthProvider({ children }) {
       };
     }
 
-    const nuevoUsuario = {
+    const payloadNuevo = {
       id: `u-${Date.now()}`,
       nombres: (nombres || '').trim(),
       apellidos: (apellidos || '').trim(),
@@ -199,41 +251,84 @@ export function AuthProvider({ children }) {
       fechaRegistro: obtenerFechaActual(),
       antiguedadTexto: obtenerAntiguedadActual(),
       reportesAcumulados: 0,
+      favoritos: [],
       verificado: true
     };
 
-    setUsuarios((prev) => [nuevoUsuario, ...prev]);
-    guardarCorreoRecordado(correoLimpio, true);
+    try {
+      const creado = await usuariosApi.create(payloadNuevo);
+      setUsuarios((prev) => [creado, ...prev]);
+      guardarCorreoRecordado(correoLimpio, true);
 
-    return {
-      ok: true,
-      usuario: nuevoUsuario
-    };
+      return {
+        ok: true,
+        usuario: creado
+      };
+    } catch {
+      return {
+        ok: false,
+        campo: 'correo',
+        error: 'No se pudo registrar la cuenta en el servidor. Inténtalo de nuevo.'
+      };
+    }
   };
 
-  const actualizarDatosCuenta = (cambios) => {
+  const actualizarUsuarioPorId = async (id, cambios) => {
+    const objetivo = usuarios.find((u) => u.id === id);
+    if (!objetivo) {
+      return { ok: false, error: 'No se encontró el usuario.' };
+    }
+
+    const payload = { ...objetivo, ...cambios };
+    try {
+      const actualizado = await usuariosApi.update(id, payload);
+      setUsuarios((prev) =>
+        prev.map((u) => (u.id === id ? actualizado : u))
+      );
+      if (usuarioActual?.id === id) {
+        setUsuarioActual(actualizado);
+      }
+      return { ok: true, usuario: actualizado };
+    } catch {
+      return {
+        ok: false,
+        error: 'No se pudieron guardar los cambios en el servidor.'
+      };
+    }
+  };
+
+  const actualizarDatosCuenta = async (cambios) => {
     if (!usuarioActual) {
       return { ok: false, error: 'Debes iniciar sesión para editar tu cuenta.' };
     }
 
-    const usuarioActualizado = {
-      ...usuarioActual,
-      ...cambios
-    };
-
-    setUsuarioActual(usuarioActualizado);
-    setUsuarios((prev) =>
-      prev.map((u) => (u.id === usuarioActual.id ? usuarioActualizado : u))
-    );
+    const res = await actualizarUsuarioPorId(usuarioActual.id, cambios);
+    if (!res.ok) return res;
 
     return {
       ok: true,
-      usuario: usuarioActualizado,
+      usuario: res.usuario,
       mensaje: 'Éxito. Los datos de tu cuenta se actualizaron correctamente.'
     };
   };
 
-  const cambiarPassword = ({ passwordActual, nuevaPassword }) => {
+  const bloquearCuentaUsuario = async (id, { motivo, detalle = '' }) => {
+    return actualizarUsuarioPorId(id, {
+      estadoCuenta: 'Bloqueado',
+      motivoBloqueo: motivo,
+      detalleBloqueo: detalle
+    });
+  };
+
+  const desbloquearCuentaUsuario = async (id) => {
+    return actualizarUsuarioPorId(id, {
+      estadoCuenta: 'Activo',
+      motivoBloqueo: null,
+      detalleBloqueo: null
+    });
+  };
+
+  const cambiarPassword = async ({ passwordActual, nuevaPassword }) => {
     if (!usuarioActual) {
       return { ok: false, error: 'No hay una sesión activa.' };
     }
@@ -255,15 +350,10 @@ export function AuthProvider({ children }) {
       };
     }
 
-    const actualizado = {
-      ...usuarioActual,
+    const res = await actualizarUsuarioPorId(usuarioActual.id, {
       password: nuevaPassword
-    };
-
-    setUsuarioActual(actualizado);
-    setUsuarios((prev) =>
-      prev.map((u) => (u.id === usuarioActual.id ? actualizado : u))
-    );
+    });
+    if (!res.ok) return res;
 
     return {
       ok: true,
@@ -271,7 +361,7 @@ export function AuthProvider({ children }) {
     };
   };
 
-  const solicitarEnlaceRecuperacion = (correo) => {
+  const solicitarEnlaceRecuperacion = async (correo) => {
     const correoLimpio = (correo || '').trim().toLowerCase();
     if (!correoLimpio.endsWith('@aloe.ulima.edu.pe')) {
       return {
@@ -285,7 +375,7 @@ export function AuthProvider({ children }) {
     };
   };
 
-  const restablecerPassword = ({ correo, nuevaPassword }) => {
+  const restablecerPassword = async ({ correo, nuevaPassword }) => {
     const validacion = validarPasswordSegura(nuevaPassword);
     if (!validacion.esValida) {
       return {
@@ -295,17 +385,13 @@ export function AuthProvider({ children }) {
     }
 
     const correoLimpio = (correo || '').trim().toLowerCase();
-    const existe = usuarios.some((u) => u.correo.toLowerCase() === correoLimpio);
+    const objetivo = usuarios.find((u) => u.correo.toLowerCase() === correoLimpio);
 
-    if (existe) {
-      setUsuarios((prev) =>
-        prev.map((u) =>
-          u.correo.toLowerCase() === correoLimpio ? { ...u, password: nuevaPassword } : u
-        )
-      );
-      if (usuarioActual && usuarioActual.correo.toLowerCase() === correoLimpio) {
-        setUsuarioActual({ ...usuarioActual, password: nuevaPassword });
-      }
+    if (objetivo) {
+      const res = await actualizarUsuarioPorId(objetivo.id, {
+        password: nuevaPassword
+      });
+      if (!res.ok) return res;
     }
 
     return {
@@ -323,6 +409,7 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{
         usuarios,
+        cargandoUsuarios,
         setUsuarios,
         usuarioActual,
         rolActual,
@@ -331,7 +418,10 @@ export function AuthProvider({ children }) {
         login,
         logout,
         registrarUsuario,
+        actualizarUsuarioPorId,
         actualizarDatosCuenta,
+        bloquearCuentaUsuario,
+        desbloquearCuentaUsuario,
         cambiarPassword,
         solicitarEnlaceRecuperacion,
         restablecerPassword,

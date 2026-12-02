@@ -87,8 +87,8 @@ export default function MisAcuerdosPage() {
     .map(([titulo, lista, visible]) => [titulo, lista.filter(pasaFiltroEstado), visible])
     .filter(([, lista, visible]) => visible && lista.length > 0);
 
-  const alConfirmarEntrega = () => {
-    const resultado = confirmarEntrega(porConfirmar.id, usuarioId);
+  const alConfirmarEntrega = async () => {
+    const resultado = await confirmarEntrega(porConfirmar.id, usuarioId);
     setPorConfirmar(null);
     setNotificacion(
       resultado.ok

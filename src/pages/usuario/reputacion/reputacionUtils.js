@@ -7,22 +7,38 @@ export const ASPECTOS_OPCIONES = [
   'Flexibilidad con el horario'
 ];
 
-export const DISTRIBUCION_ESTRELLAS = [
-  { estrellas: 5, count: 9, fillClass: 'rep-bar-fill--82' },
-  { estrellas: 4, count: 2, fillClass: 'rep-bar-fill--18' },
-  { estrellas: 3, count: 0, fillClass: 'rep-bar-fill--0' },
-  { estrellas: 2, count: 0, fillClass: 'rep-bar-fill--0' },
-  { estrellas: 1, count: 0, fillClass: 'rep-bar-fill--0' }
-];
+export function calcularDistribucionEstrellas(recibidas = []) {
+  const total = recibidas.length;
+  return [5, 4, 3, 2, 1].map((estrellas) => {
+    const count = recibidas.filter(
+      (c) => Math.round(Number(c.puntaje)) === estrellas
+    ).length;
+    const porcentaje = total > 0 ? Math.round((count / total) * 100) : 0;
+    return {
+      estrellas,
+      count,
+      porcentaje
+    };
+  });
+}
 
-export const FILTROS_PUNTAJE_REPUTACION = [
-  { clave: 'Todos', etiqueta: 'Todos · 11' },
-  { clave: '5', etiqueta: '5 ★ · 9' },
-  { clave: '4', etiqueta: '4 ★ · 2' },
-  { clave: '3_menos', etiqueta: '3 ★ o menos · 0' }
-];
+export function construirFiltrosPuntaje(recibidas = []) {
+  const cant5 = recibidas.filter((c) => Number(c.puntaje) === 5).length;
+  const cant4 = recibidas.filter((c) => Number(c.puntaje) === 4).length;
+  const cant3Menos = recibidas.filter((c) => Number(c.puntaje) <= 3).length;
 
-export function filtrarCalificacionesPorPuntaje(recibidas = [], filtroPuntaje = 'Todos') {
+  return [
+    { clave: 'Todos', etiqueta: `Todos · ${recibidas.length}` },
+    { clave: '5', etiqueta: `5 ★ · ${cant5}` },
+    { clave: '4', etiqueta: `4 ★ · ${cant4}` },
+    { clave: '3_menos', etiqueta: `3 ★ o menos · ${cant3Menos}` }
+  ];
+}
+
+export function filtrarCalificacionesPorPuntaje(
+  recibidas = [],
+  filtroPuntaje = 'Todos'
+) {
   if (filtroPuntaje === '5') {
     return recibidas.filter((c) => Number(c.puntaje) === 5);
   }
@@ -35,7 +51,7 @@ export function filtrarCalificacionesPorPuntaje(recibidas = [], filtroPuntaje = 
   return recibidas;
 }
 
-export function obtenerInicialesDeNombre(nombreCompleto = 'Usuario') {
-  const partes = (nombreCompleto || 'Usuario').split(' ');
-  return obtenerIniciales(partes[0], partes[1] || '');
+export function obtenerInicialesDeNombre(nombreCompleto = '') {
+  const partes = (nombreCompleto || '').trim().split(/\s+/);
+  return obtenerIniciales(partes[0] || '', partes[1] || '');
 }

@@ -52,8 +52,8 @@ export default function DetalleAvisoVisitantePage() {
 
   const fotosGaleria = obtenerFotosEnriquecidasAviso(aviso);
 
-  const handleEnviarReporte = ({ motivo, descripcion }) => {
-    const res = crearReporte({
+  const handleEnviarReporte = async ({ motivo, descripcion }) => {
+    const res = await crearReporte({
       tipo: 'Aviso',
       elementoId: aviso.id,
       elementoTitulo: aviso.titulo,

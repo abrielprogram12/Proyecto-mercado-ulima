@@ -16,8 +16,12 @@ import '../admin.css';
 
 export default function GestionUsuariosPage() {
   const navigate = useNavigate();
-  const { usuarios, setUsuarios } = useAuth();
-  const { setAvisos } = useAviso();
+  const {
+    usuarios,
+    bloquearCuentaUsuario,
+    desbloquearCuentaUsuario
+  } = useAuth();
+  const { retirarAvisosDeUsuario } = useAviso();
 
   const [tabActivo, setTabActivo] = useState('Todos');
   const [busqueda, setBusqueda] = useState('');
@@ -35,13 +39,14 @@ export default function GestionUsuariosPage() {
   );
 
   const conteos = useMemo(() => {
+    const todos = cuentasEstudiantes.length;
     const bloqueados = cuentasEstudiantes.filter(esUsuarioBloqueado).length;
     const conReportes = cuentasEstudiantes.filter(usuarioTieneReportes).length;
     return {
-      todos: 248,
-      activos: 248 - bloqueados - conReportes,
+      todos,
+      activos: Math.max(0, todos - bloqueados - conReportes),
       conReportes,
-      bloqueados: Math.max(bloqueados, 3)
+      bloqueados
     };
   }, [cuentasEstudiantes]);
 
@@ -64,58 +69,33 @@ export default function GestionUsuariosPage() {
     paginaSegura * POR_PAGINA
   );
 
-  const handleConfirmarBloqueo = ({ motivo, detalle }) => {
+  const handleConfirmarBloqueo = async ({ motivo, detalle }) => {
     if (!usuarioParaBloquear) return;
 
-    setUsuarios((prev) =>
-      prev.map((u) =>
-        u.id === usuarioParaBloquear.id
-          ? {
-              ...u,
-              estadoCuenta: 'Bloqueado',
-              motivoBloqueo: motivo,
-              detalleBloqueo: detalle
-            }
-          : u
-      )
-    );
-
-    if (setAvisos) {
-      setAvisos((prev) =>
-        prev.map((a) =>
-          a.vendedorId === usuarioParaBloquear.id
-            ? { ...a, estado: 'Retirado' }
-            : a
-        )
-      );
-    }
-
-    setFeedback({
-      tipo: 'exito',
-      titulo: 'Cuenta bloqueada.',
-      mensaje: `Se suspendió la cuenta de ${usuarioParaBloquear.nombres} ${usuarioParaBloquear.apellidos} (${motivo}) y se retiraron sus avisos activos.`
-    });
+    const objetivo = usuarioParaBloquear;
     setUsuarioParaBloquear(null);
+
+    const res = await bloquearCuentaUsuario(objetivo.id, { motivo, detalle });
+    await retirarAvisosDeUsuario(objetivo.id);
+
+    if (res.ok) {
+      setFeedback({
+        tipo: 'exito',
+        titulo: 'Cuenta bloqueada.',
+        mensaje: `Se suspendió la cuenta de ${objetivo.nombres} ${objetivo.apellidos} (${motivo}) y se retiraron sus avisos activos.`
+      });
+    }
   };
 
-  const handleDesbloquear = (usuario) => {
-    setUsuarios((prev) =>
-      prev.map((u) =>
-        u.id === usuario.id
-          ? {
-              ...u,
-              estadoCuenta: 'Activo',
-              motivoBloqueo: undefined
-            }
-          : u
-      )
-    );
-
-    setFeedback({
-      tipo: 'info',
-      titulo: 'Bloqueo levantado.',
-      mensaje: `La cuenta de ${usuario.nombres} ${usuario.apellidos} vuelve a estar activa en el tablón.`
-    });
+  const handleDesbloquear = async (usuario) => {
+    const res = await desbloquearCuentaUsuario(usuario.id);
+    if (res.ok) {
+      setFeedback({
+        tipo: 'info',
+        titulo: 'Bloqueo levantado.',
+        mensaje: `La cuenta de ${usuario.nombres} ${usuario.apellidos} vuelve a estar activa en el tablón.`
+      });
+    }
   };
 
   const handleVerMotivo = (usuario) => {

@@ -137,7 +137,7 @@ export default function CargaFotografiasPage() {
     );
   };
 
-  const handleGuardarFotos = () => {
+  const handleGuardarFotos = async () => {
     if (fotos.length === 0) {
       setNotificacion({
         tipo: 'error',
@@ -147,7 +147,7 @@ export default function CargaFotografiasPage() {
       return;
     }
 
-    const res = actualizarFotosAviso(aviso.id, fotos);
+    const res = await actualizarFotosAviso(aviso.id, fotos);
     if (res.ok) {
       setNotificacion({
         tipo: 'exito',

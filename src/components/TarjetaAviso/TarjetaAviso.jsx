@@ -9,9 +9,10 @@ import './TarjetaAviso.css';
 export default function TarjetaAviso({
   aviso,
   mostrarCorazon = true,
-  piePersonalizado = null
+  piePersonalizado = null,
+  accionInferior = null
 }) {
-  const { usuarioActual, rolActual } = useAuth();
+  const { usuarioActual, rolActual, obtenerUsuarioPorId } = useAuth();
   const { toggleFavorito, esFavorito } = useAviso();
   const navigate = useNavigate();
 
@@ -26,18 +27,22 @@ export default function TarjetaAviso({
     ? esFavorito(usuarioActual.id, aviso.id)
     : false;
 
-  const handleClickCorazon = (e) => {
+  const vendedor = obtenerUsuarioPorId(aviso.vendedorId);
+  const reputacionVendedor = vendedor?.reputacion;
+
+  const handleClickCorazon = async (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (!usuarioActual) {
       navigate('/login');
       return;
     }
-    toggleFavorito(usuarioActual.id, aviso.id);
+    await toggleFavorito(usuarioActual.id, aviso.id);
   };
 
   const vendido = aviso.estado === 'Vendido';
   const portadaUrl = obtenerPortadaAviso(aviso);
+  const contenidoPie = piePersonalizado || accionInferior;
 
   return (
     <div className={`tarjeta-aviso card-surface ${vendido ? 'es-vendido' : ''}`}>
@@ -86,12 +91,14 @@ export default function TarjetaAviso({
           {aviso.curso && <span className="chip">{aviso.curso}</span>}
         </div>
 
-        {piePersonalizado ? (
-          <div className="tarjeta-aviso-footer">{piePersonalizado}</div>
+        {contenidoPie ? (
+          <div className="tarjeta-aviso-footer">{contenidoPie}</div>
         ) : (
           <div className="tarjeta-aviso-footer text-aux">
             <span>{aviso.vendedorNombre?.split(' ').slice(0, 2).join(' ')}</span>
-            <span>· 4.8 ★</span>
+            {reputacionVendedor !== undefined && (
+              <span>· {reputacionVendedor} ★</span>
+            )}
           </div>
         )}
       </div>

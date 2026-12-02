@@ -19,8 +19,8 @@ export default function DetalleReportePage() {
     resolverReporte,
     descartarReporte
   } = useReporte();
-  const { usuarios, setUsuarios } = useAuth();
-  const { avisos, setAvisos } = useAviso();
+  const { usuarios, bloquearCuentaUsuario } = useAuth();
+  const { avisos, editarAviso, retirarAvisosDeUsuario } = useAviso();
 
   const reporte = obtenerReportePorId(id);
 
@@ -92,7 +92,7 @@ export default function DetalleReportePage() {
   const yaCerrado =
     reporte.estado === 'Resuelto' || reporte.estado === 'Descartado';
 
-  const handleRetirarAviso = () => {
+  const handleRetirarAviso = async () => {
     if (!notaBitacora.trim()) {
       setFeedback({
         tipo: 'error',
@@ -102,68 +102,47 @@ export default function DetalleReportePage() {
       return;
     }
 
-    if (reporte.elementoId && setAvisos) {
-      setAvisos((prev) =>
-        prev.map((a) =>
-          a.id === reporte.elementoId ? { ...a, estado: 'Retirado' } : a
-        )
-      );
+    if (reporte.elementoId) {
+      await editarAviso(reporte.elementoId, { estado: 'Retirado' });
     }
 
-    const res = resolverReporte(reporte.id, {
+    const res = await resolverReporte(reporte.id, {
       accion: 'retirar_aviso',
       notaBitacora
     });
 
-    setFeedback({
-      tipo: 'exito',
-      titulo: 'Aviso retirado.',
-      mensaje: res.mensaje
-    });
+    if (res.ok) {
+      setFeedback({
+        tipo: 'exito',
+        titulo: 'Aviso retirado.',
+        mensaje: res.mensaje
+      });
+    }
   };
 
-  const handleConfirmarBloqueo = ({ motivo, detalle }) => {
+  const handleConfirmarBloqueo = async ({ motivo, detalle }) => {
     const notaCombinada = `${motivo}: ${detalle}`;
     setNotaBitacora(notaCombinada);
 
-    if (setUsuarios) {
-      setUsuarios((prev) =>
-        prev.map((u) =>
-          u.id === usuarioReportado.id
-            ? {
-                ...u,
-                estadoCuenta: 'Bloqueado',
-                motivoBloqueo: motivo
-              }
-            : u
-        )
-      );
-    }
+    await bloquearCuentaUsuario(usuarioReportado.id, { motivo, detalle });
+    await retirarAvisosDeUsuario(usuarioReportado.id);
 
-    if (setAvisos) {
-      setAvisos((prev) =>
-        prev.map((a) =>
-          a.vendedorId === usuarioReportado.id
-            ? { ...a, estado: 'Retirado' }
-            : a
-        )
-      );
-    }
-
-    const res = resolverReporte(reporte.id, {
+    const res = await resolverReporte(reporte.id, {
       accion: 'bloquear_cuenta',
       notaBitacora: notaCombinada
     });
 
     setModalBloqueoAbierto(false);
-    setFeedback({
-      tipo: 'exito',
-      titulo: 'Cuenta bloqueada.',
-      mensaje: res.mensaje
-    });
+    if (res.ok) {
+      setFeedback({
+        tipo: 'exito',
+        titulo: 'Cuenta bloqueada.',
+        mensaje: res.mensaje
+      });
+    }
   };
 
-  const handleDescartar = () => {
+  const handleDescartar = async () => {
     if (!notaBitacora.trim()) {
       setFeedback({
         tipo: 'error',
@@ -173,12 +152,14 @@ export default function DetalleReportePage() {
       return;
     }
 
-    const res = descartarReporte(reporte.id, notaBitacora);
-    setFeedback({
-      tipo: 'info',
-      titulo: 'Reporte descartado.',
-      mensaje: res.mensaje
-    });
+    const res = await descartarReporte(reporte.id, notaBitacora);
+    if (res.ok) {
+      setFeedback({
+        tipo: 'info',
+        titulo: 'Reporte descartado.',
+        mensaje: res.mensaje
+      });
+    }
   };
 
   const nombreCortoReportado = (reporte.usuarioReportadoNombre || '')

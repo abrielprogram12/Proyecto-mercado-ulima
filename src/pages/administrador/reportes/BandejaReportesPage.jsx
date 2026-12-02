@@ -25,9 +25,9 @@ export default function BandejaReportesPage() {
     });
   }, [reportes, tabEstado, filtroTipo, busqueda]);
 
-  const handleAccionReporte = (reporte) => {
+  const handleAccionReporte = async (reporte) => {
     if (reporte.estado === 'Nuevo') {
-      iniciarRevision(reporte.id);
+      await iniciarRevision(reporte.id);
     }
     navigate(`/admin/reportes/${reporte.id}`);
   };

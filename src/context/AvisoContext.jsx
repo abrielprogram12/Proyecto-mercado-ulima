@@ -1,48 +1,37 @@
 import { createContext, useContext, useState, useEffect } from 'react';
-import { avisosIniciales, favoritosInicialesPorUsuario } from '../data/avisosData';
-import { STORAGE_KEYS, obtenerFechaActual } from '../data/contratoDatos';
+import { avisosApi } from '../services/api';
+import { obtenerFechaActual } from '../data/contratoDatos';
+import { useAuth } from './AuthContext';
 
 const AvisoContext = createContext(null);
 
 export function AvisoProvider({ children }) {
-  const [avisos, setAvisos] = useState(() => {
-    try {
-      const guardado = localStorage.getItem(STORAGE_KEYS.AVISOS);
-      if (guardado) {
-        const parsed = JSON.parse(guardado);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+  const { obtenerUsuarioPorId, actualizarUsuarioPorId } = useAuth();
+  const [avisos, setAvisos] = useState([]);
+  const [cargandoAvisos, setCargandoAvisos] = useState(true);
+
+  useEffect(() => {
+    let cancelado = false;
+
+    const cargarAvisos = async () => {
+      try {
+        setCargandoAvisos(true);
+        const lista = await avisosApi.findAll();
+        if (!cancelado && Array.isArray(lista)) {
+          setAvisos(lista);
+        }
+      } catch (err) {
+        console.error('Error cargando avisos desde el API:', err);
+      } finally {
+        if (!cancelado) setCargandoAvisos(false);
       }
-    } catch (err) {
-      console.error('Error leyendo avisos de localStorage:', err);
-    }
-    return avisosIniciales;
-  });
+    };
 
-  const [favoritosPorUsuario, setFavoritosPorUsuario] = useState(() => {
-    try {
-      const guardado = localStorage.getItem(STORAGE_KEYS.FAVORITOS);
-      if (guardado) return JSON.parse(guardado);
-    } catch (err) {
-      console.error('Error leyendo favoritos de localStorage:', err);
-    }
-    return favoritosInicialesPorUsuario;
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.AVISOS, JSON.stringify(avisos));
-    } catch (err) {
-      console.error('Error guardando avisos en localStorage:', err);
-    }
-  }, [avisos]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.FAVORITOS, JSON.stringify(favoritosPorUsuario));
-    } catch (err) {
-      console.error('Error guardando favoritos en localStorage:', err);
-    }
-  }, [favoritosPorUsuario]);
+    cargarAvisos();
+    return () => {
+      cancelado = true;
+    };
+  }, []);
 
   const obtenerAvisoPorId = (id) => {
     if (!id) return null;
@@ -58,7 +47,7 @@ export function AvisoProvider({ children }) {
     return avisos.filter((a) => a.vendedorId === vendedorId);
   };
 
-  const crearAviso = (datos, estadoInicial = 'Publicado') => {
+  const crearAviso = async (datos, estadoInicial = 'Publicado') => {
     if (!datos?.vendedorId || !datos?.vendedorNombre) {
       return {
         ok: false,
@@ -67,7 +56,7 @@ export function AvisoProvider({ children }) {
     }
 
     const fechaHoy = obtenerFechaActual();
-    const nuevo = {
+    const payload = {
       id: `av-${Date.now()}`,
       titulo: (datos.titulo || '').trim(),
       descripcion: (datos.descripcion || '').trim(),
@@ -89,18 +78,26 @@ export function AvisoProvider({ children }) {
       ofertasCount: 0
     };
 
-    setAvisos((prev) => [nuevo, ...prev]);
-    return {
-      ok: true,
-      aviso: nuevo,
-      mensaje:
-        estadoInicial === 'Borrador'
-          ? 'Borrador guardado. Puedes completarlo y publicarlo cuando quieras.'
-          : 'Éxito. Tu aviso se publicó correctamente.'
-    };
+    try {
+      const creado = await avisosApi.create(payload);
+      setAvisos((prev) => [creado, ...prev]);
+      return {
+        ok: true,
+        aviso: creado,
+        mensaje:
+          estadoInicial === 'Borrador'
+            ? 'Borrador guardado. Puedes completarlo y publicarlo cuando quieras.'
+            : 'Éxito. Tu aviso se publicó correctamente.'
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'No se pudo publicar el aviso en el servidor.'
+      };
+    }
   };
 
-  const editarAviso = (id, cambios) => {
+  const editarAviso = async (id, cambios) => {
     const actual = obtenerAvisoPorId(id);
     if (!actual) {
       return { ok: false, error: 'No se encontró el aviso que deseas editar.' };
@@ -114,7 +111,7 @@ export function AvisoProvider({ children }) {
         ? fechaHoy
         : actual.fechaPublicacion;
 
-    const avisoActualizado = {
+    const payload = {
       ...actual,
       ...cambios,
       precio: cambios.precio !== undefined ? Number(cambios.precio) : actual.precio,
@@ -125,25 +122,33 @@ export function AvisoProvider({ children }) {
       fechaPublicacion
     };
 
-    setAvisos((prev) =>
-      prev.map((a) => (a.id === id ? avisoActualizado : a))
-    );
+    try {
+      const actualizado = await avisosApi.update(id, payload);
+      setAvisos((prev) =>
+        prev.map((a) => (a.id === id ? actualizado : a))
+      );
 
-    return {
-      ok: true,
-      aviso: avisoActualizado,
-      mensaje: 'Éxito. Los cambios del aviso se guardaron correctamente.'
-    };
+      return {
+        ok: true,
+        aviso: actualizado,
+        mensaje: 'Éxito. Los cambios del aviso se guardaron correctamente.'
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'No se pudieron guardar los cambios del aviso en el servidor.'
+      };
+    }
   };
 
-  const cambiarEstadoAviso = (id, nuevoEstado) => {
+  const cambiarEstadoAviso = async (id, nuevoEstado) => {
     const actual = obtenerAvisoPorId(id);
     if (!actual) {
       return { ok: false, error: 'No se encontró el aviso solicitado.' };
     }
 
     const fechaHoy = obtenerFechaActual();
-    const avisoObjetivo = {
+    const payload = {
       ...actual,
       estado: nuevoEstado,
       fechaPublicacion:
@@ -153,30 +158,59 @@ export function AvisoProvider({ children }) {
       fechaVenta: nuevoEstado === 'Vendido' ? fechaHoy : actual.fechaVenta
     };
 
-    setAvisos((prev) =>
-      prev.map((a) => (a.id === id ? avisoObjetivo : a))
-    );
+    try {
+      const actualizado = await avisosApi.update(id, payload);
+      setAvisos((prev) =>
+        prev.map((a) => (a.id === id ? actualizado : a))
+      );
 
-    const mensajes = {
-      Vendido: 'Éxito. El aviso se marcó como vendido y salió del catálogo.',
-      Pausado: 'Aviso pausado temporalmente. No aparecerá en las búsquedas hasta que lo reactives.',
-      Publicado: 'Éxito. El aviso se reactivó y volvió al catálogo.'
-    };
+      const mensajes = {
+        Vendido: 'Éxito. El aviso se marcó como vendido y salió del catálogo.',
+        Pausado:
+          'Aviso pausado temporalmente. No aparecerá en las búsquedas hasta que lo reactives.',
+        Publicado: 'Éxito. El aviso se reactivó y volvió al catálogo.'
+      };
 
-    return {
-      ok: true,
-      aviso: avisoObjetivo,
-      mensaje: mensajes[nuevoEstado] || `El estado cambió a ${nuevoEstado}.`
-    };
+      return {
+        ok: true,
+        aviso: actualizado,
+        mensaje: mensajes[nuevoEstado] || `El estado cambió a ${nuevoEstado}.`
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'No se pudo actualizar el estado del aviso en el servidor.'
+      };
+    }
   };
 
-  const duplicarAvisoComoBorrador = (id) => {
+  const retirarAvisosDeUsuario = async (vendedorId) => {
+    const delVendedor = avisos.filter(
+      (a) => a.vendedorId === vendedorId && a.estado !== 'Retirado'
+    );
+    if (delVendedor.length === 0) return { ok: true };
+
+    try {
+      const actualizados = await Promise.all(
+        delVendedor.map((a) =>
+          avisosApi.update(a.id, { ...a, estado: 'Retirado' })
+        )
+      );
+      const mapa = new Map(actualizados.map((a) => [a.id, a]));
+      setAvisos((prev) => prev.map((a) => mapa.get(a.id) || a));
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Error retirando avisos del usuario.' };
+    }
+  };
+
+  const duplicarAvisoComoBorrador = async (id) => {
     const original = obtenerAvisoPorId(id);
     if (!original) {
       return { ok: false, error: 'No se encontró el aviso a duplicar.' };
     }
 
-    const copia = {
+    const payload = {
       ...original,
       id: `av-${Date.now()}`,
       titulo: `${original.titulo} (Copia)`,
@@ -186,36 +220,50 @@ export function AvisoProvider({ children }) {
       ofertasCount: 0
     };
 
-    setAvisos((prev) => [copia, ...prev]);
-    return {
-      ok: true,
-      aviso: copia,
-      mensaje: `Éxito. Se creó un nuevo borrador a partir de «${original.titulo}».`
-    };
+    try {
+      const creado = await avisosApi.create(payload);
+      setAvisos((prev) => [creado, ...prev]);
+      return {
+        ok: true,
+        aviso: creado,
+        mensaje: `Éxito. Se creó un nuevo borrador a partir de «${original.titulo}».`
+      };
+    } catch {
+      return { ok: false, error: 'No se pudo duplicar el aviso en el servidor.' };
+    }
   };
 
-  const eliminarAviso = (id) => {
+  const eliminarAviso = async (id) => {
     const original = obtenerAvisoPorId(id);
     if (!original) {
       return { ok: false, error: 'El aviso no existe.' };
     }
     const ofertasActivas = Number(original.ofertasCount || 0);
-    setAvisos((prev) => prev.filter((a) => a.id !== id));
 
-    return {
-      ok: true,
-      ofertasRechazadas: ofertasActivas,
-      mensaje:
-        ofertasActivas > 0
-          ? `Aviso eliminado. Se rechazaron ${ofertasActivas} ofertas activas y se notificó a los compradores.`
-          : `Aviso eliminado. «${original.titulo}» fue retirado de tus publicaciones.`
-    };
+    try {
+      await avisosApi.remove(id);
+      setAvisos((prev) => prev.filter((a) => a.id !== id));
+
+      return {
+        ok: true,
+        ofertasRechazadas: ofertasActivas,
+        mensaje:
+          ofertasActivas > 0
+            ? `Aviso eliminado. Se rechazaron ${ofertasActivas} ofertas activas y se notificó a los compradores.`
+            : `Aviso eliminado. «${original.titulo}» fue retirado de tus publicaciones.`
+      };
+    } catch {
+      return { ok: false, error: 'No se pudo eliminar el aviso en el servidor.' };
+    }
   };
 
-  const actualizarFotosAviso = (id, nuevasFotos = []) => {
+  const actualizarFotosAviso = async (id, nuevasFotos = []) => {
     const original = obtenerAvisoPorId(id);
     if (!original) {
-      return { ok: false, error: 'No se encontró el aviso para actualizar sus fotografías.' };
+      return {
+        ok: false,
+        error: 'No se encontró el aviso para actualizar sus fotografías.'
+      };
     }
 
     const normalizadas = nuevasFotos.slice(0, 6).map((f, idx) => ({
@@ -223,47 +271,64 @@ export function AvisoProvider({ children }) {
       principal: idx === 0
     }));
 
-    setAvisos((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, fotos: normalizadas } : a))
-    );
+    try {
+      const actualizado = await avisosApi.update(id, {
+        ...original,
+        fotos: normalizadas
+      });
+      setAvisos((prev) =>
+        prev.map((a) => (a.id === id ? actualizado : a))
+      );
 
-    return {
-      ok: true,
-      fotos: normalizadas,
-      mensaje: `Éxito. Se guardaron ${normalizadas.length} fotografías. La primera será la portada del aviso.`
-    };
+      return {
+        ok: true,
+        fotos: normalizadas,
+        mensaje: `Éxito. Se guardaron ${normalizadas.length} fotografías. La primera será la portada del aviso.`
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'No se pudieron guardar las fotografías en el servidor.'
+      };
+    }
   };
 
-  const toggleFavorito = (usuarioId, avisoId) => {
+  const obtenerIdsFavoritosUsuario = (usuarioId) => {
+    const u = obtenerUsuarioPorId(usuarioId);
+    return Array.isArray(u?.favoritos) ? u.favoritos : [];
+  };
+
+  const toggleFavorito = async (usuarioId, avisoId) => {
     if (!usuarioId || !avisoId) return false;
-    setFavoritosPorUsuario((prev) => {
-      const actuales = prev[usuarioId] || [];
-      const existe = actuales.includes(avisoId);
-      const nuevos = existe
-        ? actuales.filter((id) => id !== avisoId)
-        : [...actuales, avisoId];
-      return { ...prev, [usuarioId]: nuevos };
-    });
-    return true;
+    const actuales = obtenerIdsFavoritosUsuario(usuarioId);
+    const existe = actuales.includes(avisoId);
+    const nuevos = existe
+      ? actuales.filter((id) => id !== avisoId)
+      : [...actuales, avisoId];
+
+    const res = await actualizarUsuarioPorId(usuarioId, { favoritos: nuevos });
+    return res.ok;
   };
 
   const esFavorito = (usuarioId, avisoId) => {
     if (!usuarioId || !avisoId) return false;
-    return (favoritosPorUsuario[usuarioId] || []).includes(avisoId);
+    return obtenerIdsFavoritosUsuario(usuarioId).includes(avisoId);
   };
 
   return (
     <AvisoContext.Provider
       value={{
         avisos,
+        cargandoAvisos,
         setAvisos,
-        favoritosPorUsuario,
+        obtenerIdsFavoritosUsuario,
         obtenerAvisoPorId,
         obtenerAvisosPublicados,
         obtenerAvisosPorVendedor,
         crearAviso,
         editarAviso,
         cambiarEstadoAviso,
+        retirarAvisosDeUsuario,
         duplicarAvisoComoBorrador,
         eliminarAviso,
         actualizarFotosAviso,
