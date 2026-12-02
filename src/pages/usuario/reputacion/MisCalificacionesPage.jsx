@@ -72,8 +72,8 @@ export default function MisCalificacionesPage() {
     setPuntajeEdicion(cal.puntaje);
   };
 
-  const guardarEdicion = (id) => {
-    const res = editarCalificacion(id, {
+  const guardarEdicion = async (id) => {
+    const res = await editarCalificacion(id, {
       puntaje: puntajeEdicion,
       comentario: textoEdicion
     });
@@ -91,9 +91,9 @@ export default function MisCalificacionesPage() {
     }
   };
 
-  const confirmarEliminacion = () => {
+  const confirmarEliminacion = async () => {
     if (!confirmarEliminarId) return;
-    const res = eliminarCalificacion(confirmarEliminarId);
+    const res = await eliminarCalificacion(confirmarEliminarId);
     setConfirmarEliminarId(null);
     if (res.ok) {
       setNotificacion({

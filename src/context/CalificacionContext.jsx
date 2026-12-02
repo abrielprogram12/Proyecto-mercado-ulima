@@ -1,12 +1,12 @@
 import { createContext, useContext, useState, useEffect } from 'react';
-import { calificacionesIniciales } from '../data/calificacionesData';
+import { calificacionesApi } from '../services/api';
 import {
-  STORAGE_KEYS,
   PLAZO_DIAS_EDICION_CALIFICACION,
   obtenerFechaActual,
   sumarDiasFecha,
   calcularDiasDesde
 } from '../data/contratoDatos';
+import { useAuth } from './AuthContext';
 
 const CalificacionContext = createContext(null);
 
@@ -21,37 +21,59 @@ function actualizarVigenciaCalificacion(calificacion) {
 }
 
 export function CalificacionProvider({ children }) {
-  const [calificaciones, setCalificaciones] = useState(() => {
-    try {
-      const guardado = localStorage.getItem(STORAGE_KEYS.CALIFICACIONES);
-      if (guardado) {
-        const parsed = JSON.parse(guardado);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map(actualizarVigenciaCalificacion);
-        }
-      }
-    } catch (err) {
-      console.error('Error leyendo calificaciones de localStorage:', err);
-    }
-    return calificacionesIniciales.map(actualizarVigenciaCalificacion);
-  });
+  const { actualizarUsuarioPorId } = useAuth();
+  const [calificaciones, setCalificaciones] = useState([]);
+  const [cargandoCalificaciones, setCargandoCalificaciones] = useState(true);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        STORAGE_KEYS.CALIFICACIONES,
-        JSON.stringify(calificaciones)
-      );
-    } catch (err) {
-      console.error('Error guardando calificaciones en localStorage:', err);
-    }
-  }, [calificaciones]);
+    let cancelado = false;
+
+    const cargarCalificaciones = async () => {
+      try {
+        setCargandoCalificaciones(true);
+        const lista = await calificacionesApi.findAll();
+        if (!cancelado && Array.isArray(lista)) {
+          setCalificaciones(lista.map(actualizarVigenciaCalificacion));
+        }
+      } catch (err) {
+        console.error('Error cargando calificaciones desde el API:', err);
+      } finally {
+        if (!cancelado) setCargandoCalificaciones(false);
+      }
+    };
+
+    cargarCalificaciones();
+    return () => {
+      cancelado = true;
+    };
+  }, []);
 
   const esVendedorConfiable = (acuerdosCerrados = 0, promedio = 0) => {
     return Number(acuerdosCerrados) >= 10 && Number(promedio) >= 4.5;
   };
 
-  const publicarCalificacion = ({
+  const recalcularReputacionReceptor = async (receptorId, listaActualizada) => {
+    if (!receptorId) return;
+    const delReceptor = listaActualizada.filter(
+      (c) => c.receptorId === receptorId
+    );
+    const total = delReceptor.length;
+    const promedio =
+      total > 0
+        ? Number(
+            (
+              delReceptor.reduce((acc, c) => acc + Number(c.puntaje || 0), 0) /
+              total
+            ).toFixed(1)
+          )
+        : 0;
+    await actualizarUsuarioPorId(receptorId, {
+      reputacion: promedio,
+      totalCalificaciones: total
+    });
+  };
+
+  const publicarCalificacion = async ({
     acuerdoId,
     avisoId,
     avisoTitulo,
@@ -85,7 +107,7 @@ export function CalificacionProvider({ children }) {
       PLAZO_DIAS_EDICION_CALIFICACION
     );
 
-    const nueva = {
+    const payload = {
       id: `cal-${Date.now()}`,
       acuerdoId,
       avisoId,
@@ -104,73 +126,103 @@ export function CalificacionProvider({ children }) {
       dentroDePlazo: true
     };
 
-    setCalificaciones((prev) => [nueva, ...prev]);
+    try {
+      const creada = await calificacionesApi.create(payload);
+      const nuevaLista = [creada, ...calificaciones];
+      setCalificaciones(nuevaLista);
+      await recalcularReputacionReceptor(receptorId, nuevaLista);
 
-    return {
-      ok: true,
-      calificacion: nueva,
-      mensaje: `Éxito. Tu calificación se publicó en el perfil de ${receptorNombre}.`
-    };
+      return {
+        ok: true,
+        calificacion: creada,
+        mensaje: `Éxito. Tu calificación se publicó en el perfil de ${receptorNombre}.`
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'No se pudo publicar la calificación en el servidor.'
+      };
+    }
   };
 
-  const editarCalificacion = (id, { puntaje, aspectos, comentario }) => {
+  const editarCalificacion = async (id, { puntaje, aspectos, comentario }) => {
     const objetivo = calificaciones.find((c) => c.id === id);
     if (!objetivo) {
       return { ok: false, error: 'No se encontró la calificación.' };
     }
 
-    const revisada = actualizarVigenciaCalificacion(objetivo);
-    if (!revisada.dentroDePlazo) {
+    if (!objetivo.dentroDePlazo) {
       return {
         ok: false,
         error: 'Plazo vencido. Ya no puedes editar esta calificación.'
       };
     }
 
-    const calificacionActualizada = {
-      ...revisada,
-      puntaje: Number(puntaje || revisada.puntaje),
-      aspectos: aspectos || revisada.aspectos,
+    const payload = {
+      ...objetivo,
+      puntaje: Number(puntaje || objetivo.puntaje),
+      aspectos: aspectos || objetivo.aspectos,
       comentario:
-        comentario !== undefined ? comentario.trim() : revisada.comentario
+        comentario !== undefined ? comentario.trim() : objetivo.comentario
     };
 
-    setCalificaciones((prev) =>
-      prev.map((c) => (c.id === id ? calificacionActualizada : c))
-    );
+    try {
+      const actualizada = await calificacionesApi.update(id, payload);
+      const nuevaLista = calificaciones.map((c) =>
+        c.id === id ? actualizada : c
+      );
+      setCalificaciones(nuevaLista);
+      await recalcularReputacionReceptor(objetivo.receptorId, nuevaLista);
 
-    return {
-      ok: true,
-      calificacion: calificacionActualizada,
-      mensaje: 'Éxito. Tu calificación fue actualizada.'
-    };
+      return {
+        ok: true,
+        calificacion: actualizada,
+        mensaje: 'Éxito. Tu calificación fue actualizada.'
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'No se pudo actualizar la calificación en el servidor.'
+      };
+    }
   };
 
-  const eliminarCalificacion = (id) => {
+  const eliminarCalificacion = async (id) => {
     const objetivo = calificaciones.find((c) => c.id === id);
     if (!objetivo) {
       return { ok: false, error: 'No se encontró la calificación.' };
     }
 
-    const revisada = actualizarVigenciaCalificacion(objetivo);
-    if (!revisada.dentroDePlazo) {
+    if (!objetivo.dentroDePlazo) {
       return {
         ok: false,
         error: 'Plazo vencido. Ya no puedes eliminar esta calificación.'
       };
     }
 
-    setCalificaciones((prev) => prev.filter((c) => c.id !== id));
-    return {
-      ok: true,
-      mensaje: 'Calificación eliminada correctamente.'
-    };
+    try {
+      await calificacionesApi.remove(id);
+      const nuevaLista = calificaciones.filter((c) => c.id !== id);
+      setCalificaciones(nuevaLista);
+      await recalcularReputacionReceptor(objetivo.receptorId, nuevaLista);
+
+      return {
+        ok: true,
+        mensaje: 'Calificación eliminada correctamente.'
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'No se pudo eliminar la calificación en el servidor.'
+      };
+    }
   };
 
   return (
     <CalificacionContext.Provider
       value={{
         calificaciones,
+        cargandoCalificaciones,
         setCalificaciones,
         esVendedorConfiable,
         publicarCalificacion,

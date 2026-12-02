@@ -38,7 +38,7 @@ export default function LoginPage() {
     return '';
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setAlertaGeneral(null);
     setCuentaBloqueada(false);
@@ -51,35 +51,33 @@ export default function LoginPage() {
     setErrorCorreo('');
     setCargando(true);
 
-    setTimeout(() => {
-      const resultado = login({ correo, password, recordarme });
-      setCargando(false);
+    const resultado = await login({ correo, password, recordarme });
+    setCargando(false);
 
-      if (!resultado.ok) {
-        if (resultado.bloqueado) {
-          setCuentaBloqueada(true);
-          setAlertaGeneral({
-            tipo: 'error',
-            titulo: 'Cuenta bloqueada.',
-            mensaje:
-              'Tu cuenta ha sido suspendida por incumplir las normas del tablón y no puede iniciar sesión.'
-          });
-        } else {
-          setAlertaGeneral({
-            tipo: 'error',
-            titulo: 'No pudimos ingresar.',
-            mensaje: `El correo o la contraseña no coinciden. Te quedan ${resultado.intentosRestantes} intentos antes del bloqueo temporal.`
-          });
-        }
-        return;
-      }
-
-      if (resultado.usuario.rol === ROLES_USUARIO.ADMIN) {
-        navigate('/admin/reportes');
+    if (!resultado.ok) {
+      if (resultado.bloqueado) {
+        setCuentaBloqueada(true);
+        setAlertaGeneral({
+          tipo: 'error',
+          titulo: 'Cuenta bloqueada.',
+          mensaje:
+            'Tu cuenta ha sido suspendida por incumplir las normas del tablón y no puede iniciar sesión.'
+        });
       } else {
-        navigate('/catalogo');
+        setAlertaGeneral({
+          tipo: 'error',
+          titulo: 'No pudimos ingresar.',
+          mensaje: resultado.error
+        });
       }
-    }, 350);
+      return;
+    }
+
+    if (resultado.usuario.rol === ROLES_USUARIO.ADMIN) {
+      navigate('/admin/reportes');
+    } else {
+      navigate('/catalogo');
+    }
   };
 
   const seleccionarCuentaRapida = (emailCuenta) => {

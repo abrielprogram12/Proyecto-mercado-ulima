@@ -10,8 +10,8 @@ import EstadoVacio from '../../../components/EstadoVacio/EstadoVacio';
 import Notificacion from '../../../components/Notificacion/Notificacion';
 import ModalReporte from '../../../components/Modales/ModalReporte';
 import {
-  DISTRIBUCION_ESTRELLAS,
-  FILTROS_PUNTAJE_REPUTACION,
+  calcularDistribucionEstrellas,
+  construirFiltrosPuntaje,
   filtrarCalificacionesPorPuntaje,
   obtenerInicialesDeNombre
 } from './reputacionUtils';
@@ -33,6 +33,16 @@ export default function PerfilReputacionPage() {
     if (!usuario) return [];
     return calificaciones.filter((c) => c.receptorId === usuario.id);
   }, [calificaciones, usuario]);
+
+  const distribucionEstrellas = useMemo(
+    () => calcularDistribucionEstrellas(recibidas),
+    [recibidas]
+  );
+
+  const filtrosPuntaje = useMemo(
+    () => construirFiltrosPuntaje(recibidas),
+    [recibidas]
+  );
 
   const comentariosFiltrados = useMemo(() => {
     return filtrarCalificacionesPorPuntaje(recibidas, filtroPuntaje);
@@ -57,8 +67,8 @@ export default function PerfilReputacionPage() {
     usuario.reputacion ?? 0
   );
 
-  const handleEnviarReporte = ({ motivo, descripcion }) => {
-    const res = crearReporte({
+  const handleEnviarReporte = async ({ motivo, descripcion }) => {
+    const res = await crearReporte({
       tipo: 'Usuario',
       elementoId: usuario.id,
       elementoTitulo: `${usuario.nombres} ${usuario.apellidos}`,
@@ -137,17 +147,20 @@ export default function PerfilReputacionPage() {
             <div>
               <Estrellas valor={Math.round(usuario.reputacion ?? 0)} tamano="md" />
               <span className="text-aux rep-score-count">
-                {usuario.totalCalificaciones ?? recibidas.length} calificaciones recibidas
+                {recibidas.length} calificaciones recibidas
               </span>
             </div>
           </div>
 
           <div className="rep-bars-list">
-            {DISTRIBUCION_ESTRELLAS.map((fila) => (
+            {distribucionEstrellas.map((fila) => (
               <div key={fila.estrellas} className="rep-bar-row">
                 <span className="rep-bar-label">{fila.estrellas} ★</span>
                 <div className="rep-bar-track">
-                  <div className={`rep-bar-fill ${fila.fillClass}`} />
+                  <div
+                    className="rep-bar-fill"
+                    style={{ width: `${fila.porcentaje}%` }}
+                  />
                 </div>
                 <span className="text-aux rep-bar-count">{fila.count}</span>
               </div>
@@ -188,7 +201,7 @@ export default function PerfilReputacionPage() {
 
             <div className="rep-reviews-filters">
               <span className="text-aux">Filtrar por puntaje</span>
-              {FILTROS_PUNTAJE_REPUTACION.map((f) => (
+              {filtrosPuntaje.map((f) => (
                 <button
                   key={f.clave}
                   type="button"
@@ -204,7 +217,9 @@ export default function PerfilReputacionPage() {
           </div>
 
           {comentariosFiltrados.length === 0 ? (
-            <p className="text-aux">No hay comentarios para el filtro seleccionado.</p>
+            <p className="text-aux">
+              No hay comentarios para el filtro seleccionado.
+            </p>
           ) : (
             <div className="rep-reviews-list">
               {comentariosFiltrados.map((cal) => {

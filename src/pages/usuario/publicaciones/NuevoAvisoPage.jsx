@@ -147,7 +147,7 @@ export default function NuevoAvisoPage() {
     handleChange('fotos', restantes);
   };
 
-  const handleGuardarBorrador = () => {
+  const handleGuardarBorrador = async () => {
     if (!usuarioActual) {
       setNotificacion({
         tipo: 'error',
@@ -157,8 +157,8 @@ export default function NuevoAvisoPage() {
     }
 
     const res = esModoEdicion
-      ? editarAviso(id, { ...formData, estado: 'Borrador' })
-      : crearAviso(
+      ? await editarAviso(id, { ...formData, estado: 'Borrador' })
+      : await crearAviso(
           {
             ...formData,
             vendedorId: usuarioActual.id,
@@ -179,7 +179,7 @@ export default function NuevoAvisoPage() {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!usuarioActual) {
       setNotificacion({
@@ -198,8 +198,8 @@ export default function NuevoAvisoPage() {
     }
 
     const res = esModoEdicion
-      ? editarAviso(id, { ...formData, estado: 'Publicado' })
-      : crearAviso(
+      ? await editarAviso(id, { ...formData, estado: 'Publicado' })
+      : await crearAviso(
           {
             ...formData,
             vendedorId: usuarioActual.id,

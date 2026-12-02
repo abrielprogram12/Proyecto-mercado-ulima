@@ -37,9 +37,9 @@ export default function CoordinarEntregaPage() {
   const propuestaRecibida = estado === ESTADOS_ACUERDO.PROPUESTA_RECIBIDA;
   const propuestaPropia = estado === ESTADOS_ACUERDO.ESPERANDO_RESPUESTA && Boolean(acuerdo.puntoEncuentro);
 
-  const enviar = (e) => {
+  const enviar = async (e) => {
     e.preventDefault();
-    const resultado = proponerEncuentro(acuerdo.id, usuarioId, {
+    const resultado = await proponerEncuentro(acuerdo.id, usuarioId, {
       punto,
       fecha: isoAFecha(fechaIso),
       franja,
@@ -57,8 +57,8 @@ export default function CoordinarEntregaPage() {
     setNotificacion({ tipo: 'exito', mensaje: resultado.mensaje });
   };
 
-  const aceptar = () => {
-    const resultado = aceptarPropuesta(acuerdo.id, usuarioId);
+  const aceptar = async () => {
+    const resultado = await aceptarPropuesta(acuerdo.id, usuarioId);
     if (!resultado.ok) {
       setNotificacion({ tipo: 'error', mensaje: resultado.error });
       return;

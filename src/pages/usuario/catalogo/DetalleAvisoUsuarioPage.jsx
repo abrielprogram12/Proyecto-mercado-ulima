@@ -82,7 +82,7 @@ export default function DetalleAvisoUsuarioPage() {
 
   const fotosGaleria = obtenerFotosEnriquecidasAviso(aviso);
 
-  const handleConfirmarOferta = ({ monto, mensaje }) => {
+  const handleConfirmarOferta = async ({ monto, mensaje }) => {
     if (!usuarioActual) {
       setNotificacion({
         tipo: 'error',
@@ -91,7 +91,7 @@ export default function DetalleAvisoUsuarioPage() {
       return;
     }
 
-    const res = enviarOferta({
+    const res = await enviarOferta({
       aviso,
       comprador: usuarioActual,
       monto,
@@ -112,9 +112,9 @@ export default function DetalleAvisoUsuarioPage() {
     }
   };
 
-  const handleRetirarOfertaActiva = () => {
+  const handleRetirarOfertaActiva = async () => {
     if (!ofertaActivaUsuario) return;
-    const res = retirarOferta(ofertaActivaUsuario.id);
+    const res = await retirarOferta(ofertaActivaUsuario.id);
     if (res.ok) {
       setNotificacion({
         tipo: 'advertencia',
@@ -123,8 +123,8 @@ export default function DetalleAvisoUsuarioPage() {
     }
   };
 
-  const handleEnviarReporte = ({ motivo, descripcion }) => {
-    const res = crearReporte({
+  const handleEnviarReporte = async ({ motivo, descripcion }) => {
+    const res = await crearReporte({
       tipo: 'Aviso',
       elementoId: aviso.id,
       elementoTitulo: aviso.titulo,

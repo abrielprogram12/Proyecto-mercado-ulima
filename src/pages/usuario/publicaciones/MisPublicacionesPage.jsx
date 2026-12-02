@@ -47,9 +47,9 @@ export default function MisPublicacionesPage() {
     return filtrarPublicaciones(misAvisos, filtroEstado, busqueda);
   }, [misAvisos, filtroEstado, busqueda]);
 
-  const handleConfirmarEliminar = () => {
+  const handleConfirmarEliminar = async () => {
     if (!avisoParaEliminar) return;
-    const res = eliminarAviso(avisoParaEliminar.id);
+    const res = await eliminarAviso(avisoParaEliminar.id);
     setAvisoParaEliminar(null);
     if (res.ok) {
       setNotificacion({
@@ -64,9 +64,9 @@ export default function MisPublicacionesPage() {
     setEstadoSugeridoModal(sugerido);
   };
 
-  const handleConfirmarEstado = (nuevoEstado) => {
+  const handleConfirmarEstado = async (nuevoEstado) => {
     if (!avisoParaEstado) return;
-    const res = cambiarEstadoAviso(avisoParaEstado.id, nuevoEstado);
+    const res = await cambiarEstadoAviso(avisoParaEstado.id, nuevoEstado);
     setAvisoParaEstado(null);
     if (res.ok) {
       setNotificacion({
@@ -76,8 +76,8 @@ export default function MisPublicacionesPage() {
     }
   };
 
-  const handleDuplicar = (id) => {
-    const res = duplicarAvisoComoBorrador(id);
+  const handleDuplicar = async (id) => {
+    const res = await duplicarAvisoComoBorrador(id);
     if (res.ok) {
       setNotificacion({
         tipo: 'exito',

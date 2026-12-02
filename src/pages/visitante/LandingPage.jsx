@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAviso } from '../../context/AvisoContext';
 import { useAuth } from '../../context/AuthContext';
@@ -15,9 +15,42 @@ export default function LandingPage() {
   const [terminoBusqueda, setTerminoBusqueda] = useState('');
   const navigate = useNavigate();
   const { avisos } = useAviso();
-  const { rolActual } = useAuth();
+  const { usuarios, rolActual } = useAuth();
 
-  const avisosRecientes = avisos.filter((a) => a.estado === 'Publicado').slice(0, 4);
+  const avisosPublicados = useMemo(
+    () => avisos.filter((a) => a.estado === 'Publicado'),
+    [avisos]
+  );
+
+  const avisosRecientes = useMemo(
+    () => avisosPublicados.slice(0, 4),
+    [avisosPublicados]
+  );
+
+  const precioMedianoTexto = useMemo(() => {
+    if (avisosPublicados.length === 0) return 'S/ 0';
+    const ordenados = avisosPublicados
+      .map((a) => Number(a.precio || 0))
+      .sort((a, b) => a - b);
+    const mitad = Math.floor(ordenados.length / 2);
+    const mediana =
+      ordenados.length % 2 === 0
+        ? (ordenados[mitad - 1] + ordenados[mitad]) / 2
+        : ordenados[mitad];
+    return `S/ ${Math.round(mediana)}`;
+  }, [avisosPublicados]);
+
+  const reputacionMediaTexto = useMemo(() => {
+    const calificados = usuarios.filter(
+      (u) => u.rol !== ROLES_USUARIO.ADMIN && (u.totalCalificaciones || 0) > 0
+    );
+    if (calificados.length === 0) return '—';
+    const suma = calificados.reduce(
+      (acc, u) => acc + Number(u.reputacion || 0),
+      0
+    );
+    return (suma / calificados.length).toFixed(1);
+  }, [usuarios]);
 
   const handleBuscar = (e) => {
     e.preventDefault();
@@ -56,15 +89,17 @@ export default function LandingPage() {
 
             <div className="vis-kpis">
               <div>
-                <strong className="vis-kpi-num">1,248</strong>
+                <strong className="vis-kpi-num">
+                  {avisosPublicados.length}
+                </strong>
                 <span className="text-aux">avisos activos</span>
               </div>
               <div>
-                <strong className="vis-kpi-num">S/ 62</strong>
+                <strong className="vis-kpi-num">{precioMedianoTexto}</strong>
                 <span className="text-aux">precio mediano</span>
               </div>
               <div>
-                <strong className="vis-kpi-num">4.8</strong>
+                <strong className="vis-kpi-num">{reputacionMediaTexto}</strong>
                 <span className="text-aux">reputación media</span>
               </div>
             </div>

@@ -42,8 +42,8 @@ export default function OfertasEnviadasPage() {
     return filtrarOfertasPorEstado(enviadas, filtroEstado);
   }, [enviadas, filtroEstado]);
 
-  const handleRetirar = (id) => {
-    const res = retirarOferta(id);
+  const handleRetirar = async (id) => {
+    const res = await retirarOferta(id);
     if (res.ok) {
       setNotificacion({
         tipo: 'advertencia',

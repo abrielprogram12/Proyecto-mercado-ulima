@@ -77,7 +77,7 @@ export default function HiloNegociacionPage() {
   const inicialesVendedor = obtenerInicialesComprador(oferta.vendedorNombre);
   const inicialesComprador = obtenerInicialesComprador(oferta.compradorNombre);
 
-  const cerrarAcuerdoConMonto = (montoFinal) => {
+  const cerrarAcuerdoConMonto = async (montoFinal) => {
     const otrasRechazadas = ofertas.filter(
       (o) =>
         o.id !== oferta.id &&
@@ -86,7 +86,7 @@ export default function HiloNegociacionPage() {
     ).length;
 
     const ofertaConMonto = { ...oferta, monto: montoFinal };
-    const resAcuerdo = crearAcuerdoDesdeOferta(ofertaConMonto, {
+    const resAcuerdo = await crearAcuerdoDesdeOferta(ofertaConMonto, {
       otrasOfertasRechazadas: otrasRechazadas
     });
 
@@ -95,7 +95,7 @@ export default function HiloNegociacionPage() {
       return;
     }
 
-    const res = aceptarOferta(oferta.id, resAcuerdo.acuerdo.id, montoFinal);
+    const res = await aceptarOferta(oferta.id, resAcuerdo.acuerdo.id, montoFinal);
     if (res.ok) {
       navigate(`/acuerdo-generado/${res.acuerdoId}`);
     }
@@ -111,8 +111,8 @@ export default function HiloNegociacionPage() {
     cerrarAcuerdoConMonto(contraofertaVigente);
   };
 
-  const handleRechazar = () => {
-    const res = rechazarOferta(oferta.id);
+  const handleRechazar = async () => {
+    const res = await rechazarOferta(oferta.id);
     if (res.ok) {
       setNotificacion({
         tipo: 'advertencia',
@@ -121,8 +121,8 @@ export default function HiloNegociacionPage() {
     }
   };
 
-  const handleRetirarComoComprador = () => {
-    const res = retirarOferta(oferta.id);
+  const handleRetirarComoComprador = async () => {
+    const res = await retirarOferta(oferta.id);
     if (res.ok) {
       navigate('/ofertas-enviadas');
     } else {
@@ -133,14 +133,14 @@ export default function HiloNegociacionPage() {
     }
   };
 
-  const handleEnviarPropuestaModal = ({ monto, mensaje }) => {
+  const handleEnviarPropuestaModal = async ({ monto, mensaje }) => {
     const nombreCorto = usuarioActual
       ? `${usuarioActual.nombres.split(' ')[0]} ${usuarioActual.apellidos.split(' ')[0]}`
       : esVendedor
       ? oferta.vendedorNombre
       : oferta.compradorNombre;
 
-    const res = enviarContraoferta(oferta.id, {
+    const res = await enviarContraoferta(oferta.id, {
       monto,
       mensaje,
       autorNombre: nombreCorto,

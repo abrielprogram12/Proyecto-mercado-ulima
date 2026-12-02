@@ -8,15 +8,16 @@ import './catalogo.css';
 
 export default function FavoritosPage() {
   const { usuarioActual } = useAuth();
-  const { avisos, favoritosPorUsuario, toggleFavorito } = useAviso();
+  const { avisos, obtenerIdsFavoritosUsuario, toggleFavorito } = useAviso();
 
   const [orden, setOrden] = useState('recientes');
   const usuarioId = usuarioActual?.id;
 
+  const idsFavoritos = obtenerIdsFavoritosUsuario(usuarioId);
+
   const avisosFavoritos = useMemo(() => {
     if (!usuarioId) return [];
-    const ids = favoritosPorUsuario[usuarioId] || [];
-    const lista = ids
+    const lista = idsFavoritos
       .map((id) => avisos.find((a) => a.id === id))
       .filter(Boolean);
 
@@ -27,7 +28,7 @@ export default function FavoritosPage() {
       return [...lista].sort((a, b) => Number(b.precio) - Number(a.precio));
     }
     return lista;
-  }, [avisos, favoritosPorUsuario, usuarioId, orden]);
+  }, [avisos, idsFavoritos, usuarioId, orden]);
 
   const vendidosCount = avisosFavoritos.filter(
     (a) => a.estado === 'Vendido'
@@ -93,9 +94,9 @@ export default function FavoritosPage() {
                   ) : (
                     <button
                       type="button"
-                      onClick={(e) => {
+                      onClick={async (e) => {
                         e.preventDefault();
-                        toggleFavorito(usuarioId, aviso.id);
+                        await toggleFavorito(usuarioId, aviso.id);
                       }}
                       className="cat-btn-quitar-fav"
                     >

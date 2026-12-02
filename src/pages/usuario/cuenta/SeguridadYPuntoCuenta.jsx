@@ -17,7 +17,7 @@ export default function SeguridadYPuntoCuenta({
   const [mostrarConfirmar, setMostrarConfirmar] = useState(false);
   const [errorPass, setErrorPass] = useState('');
 
-  const handleSubmitPassword = (e) => {
+  const handleSubmitPassword = async (e) => {
     e.preventDefault();
     setErrorPass('');
 
@@ -37,7 +37,7 @@ export default function SeguridadYPuntoCuenta({
       return;
     }
 
-    const res = onCambiarPassword({
+    const res = await onCambiarPassword({
       passwordActual: passwords.passwordActual,
       nuevaPassword: passwords.nuevaPassword
     });

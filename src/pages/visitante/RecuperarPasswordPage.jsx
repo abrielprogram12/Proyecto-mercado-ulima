@@ -29,10 +29,10 @@ export default function RecuperarPasswordPage() {
     return () => clearInterval(timer);
   }, [paso, segundosRestantes]);
 
-  const handleEnviarEnlace = (e) => {
+  const handleEnviarEnlace = async (e) => {
     e.preventDefault();
     setErrorCorreo('');
-    const res = solicitarEnlaceRecuperacion(correo);
+    const res = await solicitarEnlaceRecuperacion(correo);
     if (!res.ok) {
       setErrorCorreo(res.error);
       return;
@@ -41,7 +41,7 @@ export default function RecuperarPasswordPage() {
     setPaso(2);
   };
 
-  const handleGuardarPassword = (e) => {
+  const handleGuardarPassword = async (e) => {
     e.preventDefault();
     setErrorPass('');
     setNotificacion(null);
@@ -57,7 +57,7 @@ export default function RecuperarPasswordPage() {
       return;
     }
 
-    const res = restablecerPassword({ correo, nuevaPassword });
+    const res = await restablecerPassword({ correo, nuevaPassword });
     if (!res.ok) {
       setErrorPass(res.error);
       return;

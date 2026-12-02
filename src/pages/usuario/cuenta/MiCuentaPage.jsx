@@ -40,27 +40,34 @@ export default function MiCuentaPage() {
     );
   }
 
-  const handleGuardarDatos = (e) => {
+  const handleGuardarDatos = async (e) => {
     e.preventDefault();
-    const res = actualizarDatosCuenta(datos);
+    const res = await actualizarDatosCuenta(datos);
     if (res.ok) {
       setNotificacion({
         tipo: 'exito',
         titulo: 'Éxito.',
         mensaje: 'Los datos de tu cuenta se actualizaron correctamente.'
       });
+    } else {
+      setNotificacion({
+        tipo: 'error',
+        mensaje: res.error
+      });
     }
   };
 
-  const handleSeleccionarPunto = (punto) => {
+  const handleSeleccionarPunto = async (punto) => {
     const actualizado = { ...datos, puntoEncuentroPreferido: punto };
     setDatos(actualizado);
-    actualizarDatosCuenta({ puntoEncuentroPreferido: punto });
-    setNotificacion({
-      tipo: 'exito',
-      titulo: 'Punto preferido actualizado.',
-      mensaje: `Se preseleccionará «${punto}» cuando coordines un acuerdo.`
-    });
+    const res = await actualizarDatosCuenta({ puntoEncuentroPreferido: punto });
+    if (res.ok) {
+      setNotificacion({
+        tipo: 'exito',
+        titulo: 'Punto preferido actualizado.',
+        mensaje: `Se preseleccionará «${punto}» cuando coordines un acuerdo.`
+      });
+    }
   };
 
   const handleSubirFotografia = async (e) => {
@@ -78,7 +85,7 @@ export default function MiCuentaPage() {
       return;
     }
 
-    actualizarDatosCuenta({ fotoPerfil: res.url });
+    await actualizarDatosCuenta({ fotoPerfil: res.url });
     setNotificacion({
       tipo: 'exito',
       titulo: 'Fotografía actualizada.',
@@ -86,8 +93,8 @@ export default function MiCuentaPage() {
     });
   };
 
-  const handleQuitarFotografia = () => {
-    actualizarDatosCuenta({ fotoPerfil: null });
+  const handleQuitarFotografia = async () => {
+    await actualizarDatosCuenta({ fotoPerfil: null });
     setNotificacion({
       tipo: 'info',
       titulo: 'Fotografía retirada.',
@@ -95,8 +102,8 @@ export default function MiCuentaPage() {
     });
   };
 
-  const handleCambiarPassword = (credenciales) => {
-    const res = cambiarPassword(credenciales);
+  const handleCambiarPassword = async (credenciales) => {
+    const res = await cambiarPassword(credenciales);
     if (res.ok) {
       setNotificacion({
         tipo: 'exito',
