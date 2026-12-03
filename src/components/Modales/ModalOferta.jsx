@@ -11,8 +11,17 @@ export default function ModalOferta({
   ofertaRecibida = null,
   onConfirmar
 }) {
-  const precioPedido = Number(aviso?.precio || 95);
-  const montoMinimo = Number(aviso?.montoMinimo || 70);
+  const precioPedido = Number(
+    aviso?.precio ?? ofertaRecibida?.precioPedido ?? 0
+  );
+  const montoMinimo = Number(
+    aviso?.montoMinimo ?? ofertaRecibida?.montoMinimo ?? 0
+  );
+  const montoRecibido = Number(ofertaRecibida?.monto ?? 0);
+  const montoContraofertaActual = Number(
+    ofertaRecibida?.montoContraoferta ?? precioPedido
+  );
+
   const esContraoferta = modo === 'contraoferta';
   const esPropuestaComprador = modo === 'propuesta-comprador';
 
@@ -22,39 +31,49 @@ export default function ModalOferta({
     Math.round(precioPedido * 0.9)
   ];
 
-  const [monto, setMonto] = useState(
-    esContraoferta
-      ? '84.00'
-      : esPropuestaComprador
-      ? String(Math.round((Number(ofertaRecibida?.monto || 80) + Number(ofertaRecibida?.montoContraoferta || 84)) / 2))
-      : String(sugerencias[1] || 80)
-  );
-  const [mensaje, setMensaje] = useState(
-    esContraoferta
-      ? 'Cerramos en S/ 84 en la Biblioteca a las 10:00.'
-      : esPropuestaComprador
-      ? '¿Podemos cerrar en este monto y recogerlo hoy en la Biblioteca?'
-      : 'Hola, ¿lo podrías entregar mañana en la Biblioteca entre las 11 y la 1?'
+  const calcularMontoInicial = () => {
+    if (esContraoferta) {
+      return String(Math.round((montoRecibido + precioPedido) / 2));
+    }
+    if (esPropuestaComprador) {
+      return String(
+        Math.round((montoRecibido + montoContraofertaActual) / 2)
+      );
+    }
+    return String(sugerencias[1] || 0);
+  };
+
+  const calcularMensajeInicial = (montoBase) => {
+    if (esContraoferta) {
+      return `Cerramos en ${formatearPrecio(montoBase)} y coordinamos en el campus.`;
+    }
+    if (esPropuestaComprador) {
+      return '¿Podemos cerrar en este monto y coordinar la entrega en el campus?';
+    }
+    return 'Hola, ¿lo podrías entregar en el campus esta semana?';
+  };
+
+  const [monto, setMonto] = useState(() => calcularMontoInicial());
+  const [mensaje, setMensaje] = useState(() =>
+    calcularMensajeInicial(Number(calcularMontoInicial()))
   );
   const [errorMonto, setErrorMonto] = useState('');
 
   useEffect(() => {
     if (abierto) {
+      const nuevoMonto = calcularMontoInicial();
       setErrorMonto('');
-      if (esContraoferta) {
-        setMonto('84.00');
-      } else if (esPropuestaComprador) {
-        const prom = Math.round(
-          (Number(ofertaRecibida?.monto || 80) +
-            Number(ofertaRecibida?.montoContraoferta || 84)) /
-            2
-        );
-        setMonto(String(prom));
-      } else {
-        setMonto(String(Math.round(precioPedido * 0.84)));
-      }
+      setMonto(nuevoMonto);
+      setMensaje(calcularMensajeInicial(Number(nuevoMonto)));
     }
-  }, [abierto, esContraoferta, esPropuestaComprador, precioPedido]);
+  }, [
+    abierto,
+    esContraoferta,
+    esPropuestaComprador,
+    precioPedido,
+    montoRecibido,
+    montoContraofertaActual
+  ]);
 
   if (!abierto) return null;
 
@@ -67,29 +86,38 @@ export default function ModalOferta({
       return;
     }
 
-    if (!esContraoferta && aviso?.aceptaOfertas && valorNum < montoMinimo) {
+    if (!esContraoferta && montoMinimo > 0 && valorNum < montoMinimo) {
       setErrorMonto(
         `El vendedor no acepta ofertas por debajo de ${formatearPrecio(montoMinimo)}.`
       );
       return;
     }
 
-    if (valorNum >= precioPedido && !esContraoferta) {
+    if (precioPedido > 0 && valorNum > precioPedido) {
       setErrorMonto(
-        `Tu oferta debe ser menor o igual al precio pedido (${formatearPrecio(precioPedido)}).`
+        `El monto no puede superar el precio pedido (${formatearPrecio(precioPedido)}).`
       );
       return;
     }
 
     setErrorMonto('');
-    onConfirmar &&
+    if (onConfirmar) {
       onConfirmar({
         monto: valorNum,
         mensaje: mensaje.trim()
       });
+    }
   };
 
   const portada = obtenerPortadaAviso(aviso);
+  const rangoEscala = Math.max(precioPedido - montoMinimo, 1);
+  const porcentajeEscala = Math.min(
+    100,
+    Math.max(
+      8,
+      Math.round(((Number(monto || 0) - montoMinimo) / rangoEscala) * 100)
+    )
+  );
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -110,21 +138,24 @@ export default function ModalOferta({
         <div className="modal-item-preview">
           {!esContraoferta && (
             <div className="modal-preview-thumb striped-placeholder">
-              <img
-                src={portada}
-                alt={aviso?.titulo || 'Aviso'}
-                className="media-img-cover"
-              />
+              {portada && (
+                <img
+                  src={portada}
+                  alt={aviso?.titulo || 'Aviso'}
+                  className="media-img-cover"
+                />
+              )}
             </div>
           )}
           <div>
             {esContraoferta && ofertaRecibida ? (
               <>
                 <span className="label-upper">
-                  Oferta recibida de {ofertaRecibida.compradorNombre || 'Lucía Ramírez'}
+                  Oferta recibida de{' '}
+                  {ofertaRecibida.compradorNombre || 'Comprador'}
                 </span>
                 <div className="price-text">
-                  {formatearPrecio(ofertaRecibida.monto || 80)}{' '}
+                  {formatearPrecio(montoRecibido)}{' '}
                   <span className="text-aux">
                     sobre {formatearPrecio(precioPedido)} pedidos
                   </span>
@@ -136,12 +167,20 @@ export default function ModalOferta({
             ) : (
               <>
                 <strong>
-                  {aviso?.titulo || 'Cálculo de una variable — Stewart, 8.ª ed.'}
+                  {aviso?.titulo ||
+                    ofertaRecibida?.avisoTitulo ||
+                    'Aviso seleccionado'}
                 </strong>
                 <div className="text-aux">
                   Precio pedido{' '}
-                  <strong>{formatearPrecio(precioPedido)}</strong> · mínimo
-                  aceptado <strong>{formatearPrecio(montoMinimo)}</strong>
+                  <strong>{formatearPrecio(precioPedido)}</strong>
+                  {montoMinimo > 0 && (
+                    <>
+                      {' '}
+                      · mínimo aceptado{' '}
+                      <strong>{formatearPrecio(montoMinimo)}</strong>
+                    </>
+                  )}
                 </div>
               </>
             )}
@@ -168,17 +207,19 @@ export default function ModalOferta({
             ) : (
               <span className="field-hint">
                 {esContraoferta
-                  ? `Punto medio entre su oferta (${formatearPrecio(
-                      ofertaRecibida?.monto || 80
+                  ? `Punto medio sugerido entre su oferta (${formatearPrecio(
+                      montoRecibido
                     )}) y tu precio pedido (${formatearPrecio(precioPedido)}).`
-                  : `El vendedor acepta ofertas desde ${formatearPrecio(
+                  : montoMinimo > 0
+                  ? `El vendedor acepta ofertas desde ${formatearPrecio(
                       montoMinimo
-                    )}.`}
+                    )}.`
+                  : `Ingresa tu propuesta sobre ${formatearPrecio(precioPedido)}.`}
               </span>
             )}
           </div>
 
-          {!esContraoferta && (
+          {!esContraoferta && precioPedido > 0 && (
             <div className="form-group">
               <span className="label-upper">Sugerencias rápidas</span>
               <div className="cue-chips">
@@ -186,7 +227,7 @@ export default function ModalOferta({
                   const pct = [20, 15, 10][i];
                   return (
                     <button
-                      key={sug}
+                      key={`${sug}-${pct}`}
                       type="button"
                       className={`chip chip-selectable ${
                         Number(monto) === sug ? 'active' : ''
@@ -208,14 +249,17 @@ export default function ModalOferta({
             <div className="modal-scale-box">
               <div className="modal-scale-labels">
                 <span>mín. {formatearPrecio(montoMinimo)}</span>
-                <span>oferta {formatearPrecio(ofertaRecibida?.monto || 80)}</span>
+                <span>oferta {formatearPrecio(montoRecibido)}</span>
                 <span className="modal-scale-highlight">
-                  tú {formatearPrecio(Number(monto || 84))}
+                  tú {formatearPrecio(Number(monto || 0))}
                 </span>
                 <span>pedido {formatearPrecio(precioPedido)}</span>
               </div>
               <div className="modal-scale-track">
-                <div className="modal-scale-fill" />
+                <div
+                  className="modal-scale-fill"
+                  style={{ width: `${porcentajeEscala}%` }}
+                />
               </div>
             </div>
           )}

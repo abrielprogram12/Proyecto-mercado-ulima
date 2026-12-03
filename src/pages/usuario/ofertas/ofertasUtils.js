@@ -41,6 +41,10 @@ function compararOfertas(a, b, orden = 'monto_desc') {
   return Number(b.monto) - Number(a.monto);
 }
 
+export function ordenarOfertas(lista = [], orden = 'recientes') {
+  return [...lista].sort((a, b) => compararOfertas(a, b, orden));
+}
+
 export function agruparOfertasPorAviso(
   recibidasFiltradas = [],
   orden = 'monto_desc'
@@ -60,9 +64,7 @@ export function agruparOfertasPorAviso(
   });
 
   const grupos = Array.from(mapa.values()).map((grupo) => {
-    const ordenadas = [...grupo.ofertas].sort((a, b) =>
-      compararOfertas(a, b, orden)
-    );
+    const ordenadas = ordenarOfertas(grupo.ofertas, orden);
     const activas = ordenadas.filter(
       (o) => o.estado === 'Enviada' || o.estado === 'Contraofertada'
     );
