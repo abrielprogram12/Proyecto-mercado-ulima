@@ -11,17 +11,19 @@ import Notificacion from '../../../components/Notificacion/Notificacion';
 import {
   PESTAÑAS_ESTADO_OFERTA,
   calcularConteosOfertas,
-  filtrarOfertasPorEstado
+  filtrarOfertasPorEstado,
+  ordenarOfertas
 } from './ofertasUtils';
 import './ofertas.css';
 
 export default function OfertasEnviadasPage() {
-  const { usuarioActual } = useAuth();
+  const { usuarioActual, obtenerUsuarioPorId } = useAuth();
   const { obtenerAvisoPorId } = useAviso();
   const { ofertas, retirarOferta } = useOferta();
   const navigate = useNavigate();
 
   const [filtroEstado, setFiltroEstado] = useState('Todas');
+  const [ordenMonto, setOrdenMonto] = useState('recientes');
   const [notificacion, setNotificacion] = useState(null);
 
   const usuarioId = usuarioActual?.id || '';
@@ -39,8 +41,9 @@ export default function OfertasEnviadasPage() {
   }, [enviadas]);
 
   const enviadasFiltradas = useMemo(() => {
-    return filtrarOfertasPorEstado(enviadas, filtroEstado);
-  }, [enviadas, filtroEstado]);
+    const filtradas = filtrarOfertasPorEstado(enviadas, filtroEstado);
+    return ordenarOfertas(filtradas, ordenMonto);
+  }, [enviadas, filtroEstado, ordenMonto]);
 
   const handleRetirar = async (id) => {
     const res = await retirarOferta(id);
@@ -81,19 +84,34 @@ export default function OfertasEnviadasPage() {
         />
       )}
 
-      <div className="of-filters-chips of-filters-chips--spaced">
-        {PESTAÑAS_ESTADO_OFERTA.map((tab) => (
-          <button
-            key={tab.clave}
-            type="button"
-            className={`chip chip-selectable ${
-              filtroEstado === tab.clave ? 'active' : ''
-            }`}
-            onClick={() => setFiltroEstado(tab.clave)}
+      <div className="of-filters-bar">
+        <div className="of-filters-chips">
+          {PESTAÑAS_ESTADO_OFERTA.map((tab) => (
+            <button
+              key={tab.clave}
+              type="button"
+              className={`chip chip-selectable ${
+                filtroEstado === tab.clave ? 'active' : ''
+              }`}
+              onClick={() => setFiltroEstado(tab.clave)}
+            >
+              {tab.etiqueta} · {conteos[tab.clave]}
+            </button>
+          ))}
+        </div>
+
+        <div className="cat-orden-grupo">
+          <span className="text-aux">Ordenar por</span>
+          <select
+            className="form-select cat-select-orden"
+            value={ordenMonto}
+            onChange={(e) => setOrdenMonto(e.target.value)}
           >
-            {tab.etiqueta} · {conteos[tab.clave]}
-          </button>
-        ))}
+            <option value="recientes">Más recientes</option>
+            <option value="monto_desc">Mayor monto</option>
+            <option value="monto_asc">Menor monto</option>
+          </select>
+        </div>
       </div>
 
       {enviadasFiltradas.length === 0 ? (
@@ -113,6 +131,9 @@ export default function OfertasEnviadasPage() {
               titulo: of.avisoTitulo
             };
             const portada = obtenerPortadaAviso(avisoObj);
+            const vendedorObj = obtenerUsuarioPorId(of.vendedorId);
+            const reputacionVendedor =
+              vendedorObj?.reputacion ?? of.vendedorReputacion ?? 0;
 
             return (
               <div
@@ -139,8 +160,8 @@ export default function OfertasEnviadasPage() {
                       {of.avisoTitulo}
                     </Link>
                     <div className="text-aux">
-                      Vendedor: {of.vendedorNombre} ·{' '}
-                      {of.vendedorReputacion || 4.8} ★ · {of.mensaje}
+                      Vendedor: {of.vendedorNombre} · {reputacionVendedor} ★
+                      {of.mensaje ? ` · ${of.mensaje}` : ''}
                     </div>
                   </div>
                 </div>
