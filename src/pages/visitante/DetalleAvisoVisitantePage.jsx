@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useAviso } from '../../context/AvisoContext';
 import { useAuth } from '../../context/AuthContext';
@@ -16,7 +16,7 @@ import './visitante.css';
 export default function DetalleAvisoVisitantePage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { obtenerAvisoPorId } = useAviso();
+  const { obtenerAvisoPorId, cargarAvisos, yaCargoAvisos } = useAviso();
   const { obtenerUsuarioPorId } = useAuth();
   const { crearReporte } = useReporte();
   const { esVendedorConfiable } = useCalificacion();
@@ -24,8 +24,20 @@ export default function DetalleAvisoVisitantePage() {
   const [modalReporteAbierto, setModalReporteAbierto] = useState(false);
   const [notificacion, setNotificacion] = useState(null);
 
+  useEffect(() => {
+    cargarAvisos();
+  }, [cargarAvisos]);
+
   const aviso = obtenerAvisoPorId(id);
-  const vendedor = obtenerUsuarioPorId(aviso?.vendedorId);
+  const vendedor = obtenerUsuarioPorId(aviso?.vendedorId) || aviso?.vendedor;
+
+  if (!aviso && !yaCargoAvisos) {
+    return (
+      <div className="page-container">
+        <p className="text-aux">Cargando publicación...</p>
+      </div>
+    );
+  }
 
   if (!aviso) {
     return (

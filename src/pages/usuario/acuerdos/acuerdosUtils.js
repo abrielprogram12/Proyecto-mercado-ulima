@@ -42,7 +42,8 @@ export function datosContraparte(acuerdo, rol, obtenerUsuarioPorId) {
       rolTexto: 'Comprador'
     };
   }
-  const vendedor = obtenerUsuarioPorId(acuerdo.vendedorId);
+  const vendedor =
+    obtenerUsuarioPorId(acuerdo.vendedorId) || acuerdo.vendedor;
   return {
     id: acuerdo.vendedorId,
     nombre: acuerdo.vendedorNombre,

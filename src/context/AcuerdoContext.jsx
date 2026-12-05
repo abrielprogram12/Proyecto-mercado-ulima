@@ -1,4 +1,10 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useRef
+} from 'react';
 import { acuerdosApi } from '../services/api';
 import {
   ESTADOS_ACUERDO,
@@ -75,29 +81,41 @@ export function AcuerdoProvider({ children }) {
   const { obtenerAvisoPorId, cambiarEstadoAviso } = useAviso();
 
   const [acuerdos, setAcuerdos] = useState([]);
-  const [cargandoAcuerdos, setCargandoAcuerdos] = useState(true);
+  const [cargandoAcuerdos, setCargandoAcuerdos] = useState(false);
+  const [yaCargoAcuerdos, setYaCargoAcuerdos] = useState(false);
+  const yaCargoRef = useRef(false);
+  const promesaCargaRef = useRef(null);
 
-  useEffect(() => {
-    let cancelado = false;
+  const cargarAcuerdos = useCallback(async (forzar = false) => {
+    if (yaCargoRef.current && !forzar) {
+      return null;
+    }
+    if (promesaCargaRef.current && !forzar) {
+      return promesaCargaRef.current;
+    }
 
-    const cargarAcuerdos = async () => {
+    const promesa = (async () => {
       try {
         setCargandoAcuerdos(true);
         const lista = await acuerdosApi.findAll();
-        if (!cancelado && Array.isArray(lista)) {
+        if (Array.isArray(lista)) {
+          yaCargoRef.current = true;
+          setYaCargoAcuerdos(true);
           setAcuerdos(lista);
+          return lista;
         }
+        return [];
       } catch (err) {
         console.error('Error cargando acuerdos desde el API:', err);
+        return [];
       } finally {
-        if (!cancelado) setCargandoAcuerdos(false);
+        promesaCargaRef.current = null;
+        setCargandoAcuerdos(false);
       }
-    };
+    })();
 
-    cargarAcuerdos();
-    return () => {
-      cancelado = true;
-    };
+    promesaCargaRef.current = promesa;
+    return promesa;
   }, []);
 
   const obtenerAcuerdoPorId = (id) =>
@@ -154,17 +172,23 @@ export function AcuerdoProvider({ children }) {
       return { ok: false, error: 'No se encontró la oferta aceptada.' };
     }
 
-    const existente = acuerdos.find(
+    const listaActual = yaCargoRef.current
+      ? acuerdos
+      : (await cargarAcuerdos(true)) || [];
+
+    const existente = listaActual.find(
       (a) =>
         a.ofertaId === oferta.id ||
         (oferta.acuerdoId && a.id === oferta.acuerdoId)
     );
     if (existente) return { ok: true, acuerdo: existente, yaExistia: true };
 
-    const aviso = obtenerAvisoPorId(oferta.avisoId);
-    const vendedor = obtenerUsuarioPorId(oferta.vendedorId);
-    const comprador = obtenerUsuarioPorId(oferta.compradorId);
-    const numeros = acuerdos
+    const aviso = obtenerAvisoPorId(oferta.avisoId) || oferta.aviso;
+    const vendedor =
+      obtenerUsuarioPorId(oferta.vendedorId) || oferta.aviso?.vendedor;
+    const comprador =
+      obtenerUsuarioPorId(oferta.compradorId) || oferta.comprador;
+    const numeros = listaActual
       .map((a) => Number(String(a.id).replace(/\D/g, '')))
       .filter(Number.isFinite);
     const id = `A-${Math.max(2000, ...numeros) + 1}`;
@@ -502,6 +526,8 @@ export function AcuerdoProvider({ children }) {
       value={{
         acuerdos,
         cargandoAcuerdos,
+        yaCargoAcuerdos,
+        cargarAcuerdos,
         setAcuerdos,
         obtenerAcuerdoPorId,
         obtenerAcuerdosDeUsuario,

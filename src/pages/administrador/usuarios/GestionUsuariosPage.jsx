@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useAviso } from '../../../context/AvisoContext';
@@ -18,10 +18,15 @@ export default function GestionUsuariosPage() {
   const navigate = useNavigate();
   const {
     usuarios,
+    cargarUsuarios,
     bloquearCuentaUsuario,
     desbloquearCuentaUsuario
   } = useAuth();
   const { retirarAvisosDeUsuario } = useAviso();
+
+  useEffect(() => {
+    cargarUsuarios();
+  }, [cargarUsuarios]);
 
   const [tabActivo, setTabActivo] = useState('Todos');
   const [busqueda, setBusqueda] = useState('');

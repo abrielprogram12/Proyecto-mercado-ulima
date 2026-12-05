@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useReporte } from '../../../context/ReporteContext';
 import {
@@ -9,7 +9,11 @@ import '../admin.css';
 
 export default function TableroMetricasPage() {
   const navigate = useNavigate();
-  const { obtenerMetricasPorPeriodo } = useReporte();
+  const { obtenerMetricasPorPeriodo, cargarDatosMetricas } = useReporte();
+
+  useEffect(() => {
+    cargarDatosMetricas();
+  }, [cargarDatosMetricas]);
 
   const [periodo, setPeriodo] = useState('30dias');
   const datos = obtenerMetricasPorPeriodo(periodo);

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useAviso } from '../../../context/AvisoContext';
@@ -24,12 +24,17 @@ export default function OfertasRecibidasPage() {
   const { obtenerAvisoPorId } = useAviso();
   const {
     ofertas,
+    cargarOfertas,
     aceptarOferta,
     rechazarOferta,
     enviarContraoferta
   } = useOferta();
   const { crearAcuerdoDesdeOferta } = useAcuerdo();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    cargarOfertas();
+  }, [cargarOfertas]);
 
   const [filtroEstado, setFiltroEstado] = useState('Todas');
   const [ordenMonto, setOrdenMonto] = useState('monto_desc');

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useAviso } from '../../../context/AvisoContext';
@@ -26,6 +26,8 @@ export default function HiloNegociacionPage() {
   const {
     obtenerOfertaPorId,
     ofertas,
+    cargarOfertas,
+    yaCargoOfertas,
     aceptarOferta,
     rechazarOferta,
     enviarContraoferta,
@@ -36,7 +38,19 @@ export default function HiloNegociacionPage() {
   const [modalAbierto, setModalAbierto] = useState(false);
   const [notificacion, setNotificacion] = useState(null);
 
+  useEffect(() => {
+    cargarOfertas();
+  }, [cargarOfertas]);
+
   const oferta = obtenerOfertaPorId(id);
+
+  if (!oferta && !yaCargoOfertas) {
+    return (
+      <div className="page-container">
+        <p className="text-aux">Cargando hilo de negociación...</p>
+      </div>
+    );
+  }
 
   if (!oferta) {
     return (
@@ -67,9 +81,9 @@ export default function HiloNegociacionPage() {
   };
   const portadaAviso = obtenerPortadaAviso(avisoObj);
 
-  const contraparteUsuario = obtenerUsuarioPorId(
-    esVendedor ? oferta.compradorId : oferta.vendedorId
-  );
+  const contraparteUsuario =
+    obtenerUsuarioPorId(esVendedor ? oferta.compradorId : oferta.vendedorId) ||
+    (esVendedor ? oferta.comprador : oferta.aviso?.vendedor);
   const contraparteNombre = esVendedor
     ? oferta.compradorNombre
     : oferta.vendedorNombre;

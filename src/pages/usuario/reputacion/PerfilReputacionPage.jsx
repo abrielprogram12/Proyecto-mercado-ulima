@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useCalificacion } from '../../../context/CalificacionContext';
@@ -19,13 +19,26 @@ import './reputacion.css';
 
 export default function PerfilReputacionPage() {
   const { id } = useParams();
-  const { obtenerUsuarioPorId, usuarioActual } = useAuth();
-  const { calificaciones, esVendedorConfiable } = useCalificacion();
+  const {
+    obtenerUsuarioPorId,
+    usuarioActual,
+    cargarUsuarios,
+    yaCargoUsuarios
+  } = useAuth();
+  const { calificaciones, cargarCalificaciones, esVendedorConfiable } =
+    useCalificacion();
   const { crearReporte } = useReporte();
 
   const [filtroPuntaje, setFiltroPuntaje] = useState('Todos');
   const [modalReporteAbierto, setModalReporteAbierto] = useState(false);
   const [notificacion, setNotificacion] = useState(null);
+
+  useEffect(() => {
+    cargarCalificaciones();
+    if (usuarioActual?.id !== id) {
+      cargarUsuarios();
+    }
+  }, [id, usuarioActual?.id, cargarCalificaciones, cargarUsuarios]);
 
   const usuario = obtenerUsuarioPorId(id);
 
@@ -47,6 +60,14 @@ export default function PerfilReputacionPage() {
   const comentariosFiltrados = useMemo(() => {
     return filtrarCalificacionesPorPuntaje(recibidas, filtroPuntaje);
   }, [recibidas, filtroPuntaje]);
+
+  if (!usuario && !yaCargoUsuarios && usuarioActual?.id !== id) {
+    return (
+      <div className="page-container">
+        <p className="text-aux">Cargando reputación...</p>
+      </div>
+    );
+  }
 
   if (!usuario) {
     return (

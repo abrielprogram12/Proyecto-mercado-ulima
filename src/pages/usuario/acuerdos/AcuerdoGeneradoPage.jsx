@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useAviso } from '../../../context/AvisoContext';
@@ -12,9 +13,25 @@ export default function AcuerdoGeneradoPage() {
   const { id } = useParams();
   const { usuarioActual, obtenerUsuarioPorId } = useAuth();
   const { obtenerAvisoPorId } = useAviso();
-  const { obtenerAcuerdoPorId, rolEnAcuerdo } = useAcuerdo();
+  const {
+    obtenerAcuerdoPorId,
+    cargarAcuerdos,
+    yaCargoAcuerdos,
+    rolEnAcuerdo
+  } = useAcuerdo();
+
+  useEffect(() => {
+    cargarAcuerdos();
+  }, [cargarAcuerdos]);
 
   const acuerdo = obtenerAcuerdoPorId(id);
+  if (!acuerdo && !yaCargoAcuerdos) {
+    return (
+      <div className="page-container">
+        <p className="text-aux">Cargando acuerdo...</p>
+      </div>
+    );
+  }
   const rol = rolEnAcuerdo(acuerdo, usuarioActual?.id);
   if (!acuerdo || !rol) return <AcuerdoNoDisponible />;
 

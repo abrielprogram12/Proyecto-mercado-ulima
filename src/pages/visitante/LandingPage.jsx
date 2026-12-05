@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAviso } from '../../context/AvisoContext';
 import { useAuth } from '../../context/AuthContext';
@@ -14,8 +14,12 @@ import './visitante.css';
 export default function LandingPage() {
   const [terminoBusqueda, setTerminoBusqueda] = useState('');
   const navigate = useNavigate();
-  const { avisos } = useAviso();
-  const { usuarios, rolActual } = useAuth();
+  const { avisos, cargarAvisos } = useAviso();
+  const { rolActual } = useAuth();
+
+  useEffect(() => {
+    cargarAvisos();
+  }, [cargarAvisos]);
 
   const avisosPublicados = useMemo(
     () => avisos.filter((a) => a.estado === 'Publicado'),
@@ -41,16 +45,17 @@ export default function LandingPage() {
   }, [avisosPublicados]);
 
   const reputacionMediaTexto = useMemo(() => {
-    const calificados = usuarios.filter(
-      (u) => u.rol !== ROLES_USUARIO.ADMIN && (u.totalCalificaciones || 0) > 0
-    );
-    if (calificados.length === 0) return '—';
-    const suma = calificados.reduce(
-      (acc, u) => acc + Number(u.reputacion || 0),
-      0
-    );
-    return (suma / calificados.length).toFixed(1);
-  }, [usuarios]);
+    const mapaVendedores = new Map();
+    avisos.forEach((a) => {
+      if (a.vendedor?.id && Number(a.vendedor.reputacion) > 0) {
+        mapaVendedores.set(a.vendedor.id, Number(a.vendedor.reputacion));
+      }
+    });
+    const puntajes = Array.from(mapaVendedores.values());
+    if (puntajes.length === 0) return '—';
+    const suma = puntajes.reduce((acc, r) => acc + r, 0);
+    return (suma / puntajes.length).toFixed(1);
+  }, [avisos]);
 
   const handleBuscar = (e) => {
     e.preventDefault();

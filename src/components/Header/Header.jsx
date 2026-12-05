@@ -11,7 +11,7 @@ export default function Header() {
     rolActual,
     logout
   } = useAuth();
-  const { obtenerConteosReportes } = useReporte();
+  const { obtenerConteosReportes, yaCargoReportes } = useReporte();
 
   const [terminoBusqueda, setTerminoBusqueda] = useState('');
   const [menuAbierto, setMenuAbierto] = useState(false);
@@ -259,10 +259,15 @@ export default function Header() {
               Catálogo y categorías
             </NavLink>
           </div>
-          <span className="admin-alert-count">
-            {conteosReportes.nuevos}{' '}
-            {conteosReportes.nuevos === 1 ? 'reporte nuevo' : 'reportes nuevos'} por revisar
-          </span>
+          {yaCargoReportes && (
+            <span className="admin-alert-count">
+              {conteosReportes.nuevos}{' '}
+              {conteosReportes.nuevos === 1
+                ? 'reporte nuevo'
+                : 'reportes nuevos'}{' '}
+              por revisar
+            </span>
+          )}
         </nav>
       )}
     </header>

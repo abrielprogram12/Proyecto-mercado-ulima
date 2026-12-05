@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useAviso } from '../../../context/AvisoContext';
@@ -8,7 +8,12 @@ import './catalogo.css';
 
 export default function FavoritosPage() {
   const { usuarioActual } = useAuth();
-  const { avisos, obtenerIdsFavoritosUsuario, toggleFavorito } = useAviso();
+  const { avisos, cargarAvisos, obtenerIdsFavoritosUsuario, toggleFavorito } =
+    useAviso();
+
+  useEffect(() => {
+    cargarAvisos();
+  }, [cargarAvisos]);
 
   const [orden, setOrden] = useState('recientes');
   const usuarioId = usuarioActual?.id;

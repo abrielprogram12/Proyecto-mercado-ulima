@@ -1,4 +1,10 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useRef
+} from 'react';
 import { reportesApi } from '../services/api';
 import {
   CATEGORIAS,
@@ -23,35 +29,56 @@ function estaEnPeriodo(fechaTexto, diasLimite) {
 }
 
 export function ReporteProvider({ children }) {
-  const { avisos } = useAviso();
-  const { ofertas } = useOferta();
-  const { acuerdos } = useAcuerdo();
+  const { avisos, cargarAvisos } = useAviso();
+  const { ofertas, cargarOfertas } = useOferta();
+  const { acuerdos, cargarAcuerdos } = useAcuerdo();
 
   const [reportes, setReportes] = useState([]);
-  const [cargandoReportes, setCargandoReportes] = useState(true);
+  const [cargandoReportes, setCargandoReportes] = useState(false);
+  const [yaCargoReportes, setYaCargoReportes] = useState(false);
+  const yaCargoRef = useRef(false);
+  const promesaCargaRef = useRef(null);
 
-  useEffect(() => {
-    let cancelado = false;
+  const cargarReportes = useCallback(async (forzar = false) => {
+    if (yaCargoRef.current && !forzar) {
+      return null;
+    }
+    if (promesaCargaRef.current && !forzar) {
+      return promesaCargaRef.current;
+    }
 
-    const cargarReportes = async () => {
+    const promesa = (async () => {
       try {
         setCargandoReportes(true);
         const lista = await reportesApi.findAll();
-        if (!cancelado && Array.isArray(lista)) {
+        if (Array.isArray(lista)) {
+          yaCargoRef.current = true;
+          setYaCargoReportes(true);
           setReportes(lista);
+          return lista;
         }
+        return [];
       } catch (err) {
         console.error('Error cargando reportes desde el API:', err);
+        return [];
       } finally {
-        if (!cancelado) setCargandoReportes(false);
+        promesaCargaRef.current = null;
+        setCargandoReportes(false);
       }
-    };
+    })();
 
-    cargarReportes();
-    return () => {
-      cancelado = true;
-    };
+    promesaCargaRef.current = promesa;
+    return promesa;
   }, []);
+
+  const cargarDatosMetricas = useCallback(async () => {
+    await Promise.all([
+      cargarAvisos(),
+      cargarOfertas(),
+      cargarAcuerdos(),
+      cargarReportes()
+    ]);
+  }, [cargarAvisos, cargarOfertas, cargarAcuerdos, cargarReportes]);
 
   const obtenerReportePorId = (id) => {
     if (!id) return null;
@@ -82,9 +109,8 @@ export function ReporteProvider({ children }) {
       };
     }
 
-    const nuevoCodigo = `R-${1043 + reportes.length}`;
     const payload = {
-      id: nuevoCodigo,
+      ...(yaCargoRef.current ? { id: `R-${1043 + reportes.length}` } : {}),
       tipo,
       elementoId,
       elementoTitulo,
@@ -441,6 +467,9 @@ export function ReporteProvider({ children }) {
       value={{
         reportes,
         cargandoReportes,
+        yaCargoReportes,
+        cargarReportes,
+        cargarDatosMetricas,
         setReportes,
         crearReporte,
         obtenerReportePorId,

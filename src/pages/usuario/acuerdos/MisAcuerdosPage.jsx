@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useAviso } from '../../../context/AvisoContext';
@@ -61,9 +61,19 @@ function accionPrincipal(acuerdo, estado, rol) {
 export default function MisAcuerdosPage() {
   const { usuarioActual, obtenerUsuarioPorId } = useAuth();
   const { obtenerAvisoPorId } = useAviso();
-  const { obtenerAcuerdosDeUsuario, rolEnAcuerdo, estadoParaUsuario, confirmarEntrega } = useAcuerdo();
+  const {
+    cargarAcuerdos,
+    obtenerAcuerdosDeUsuario,
+    rolEnAcuerdo,
+    estadoParaUsuario,
+    confirmarEntrega
+  } = useAcuerdo();
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    cargarAcuerdos();
+  }, [cargarAcuerdos]);
 
   const [grupo, setGrupo] = useState('todos');
   const [filtroEstado, setFiltroEstado] = useState('todos');

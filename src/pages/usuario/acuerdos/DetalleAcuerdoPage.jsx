@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useAviso } from '../../../context/AvisoContext';
@@ -53,6 +53,8 @@ export default function DetalleAcuerdoPage() {
   const { crearReporte } = useReporte();
   const {
     obtenerAcuerdoPorId,
+    cargarAcuerdos,
+    yaCargoAcuerdos,
     rolEnAcuerdo,
     estadoParaUsuario,
     confirmarEntrega,
@@ -63,8 +65,19 @@ export default function DetalleAcuerdoPage() {
   const [modal, setModal] = useState(null);
   const [notificacion, setNotificacion] = useState(location.state?.notificacion ?? null);
 
+  useEffect(() => {
+    cargarAcuerdos();
+  }, [cargarAcuerdos]);
+
   const usuarioId = usuarioActual?.id;
   const acuerdo = obtenerAcuerdoPorId(id);
+  if (!acuerdo && !yaCargoAcuerdos) {
+    return (
+      <div className="page-container">
+        <p className="text-aux">Cargando acuerdo...</p>
+      </div>
+    );
+  }
   const rol = rolEnAcuerdo(acuerdo, usuarioId);
   if (!acuerdo || !rol) return <AcuerdoNoDisponible />;
 

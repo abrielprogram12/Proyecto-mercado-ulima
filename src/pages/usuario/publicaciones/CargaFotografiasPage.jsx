@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useAviso } from '../../../context/AvisoContext';
 import {
@@ -12,8 +12,17 @@ import './publicaciones.css';
 export default function CargaFotografiasPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { obtenerAvisoPorId, actualizarFotosAviso } = useAviso();
+  const {
+    obtenerAvisoPorId,
+    cargarAvisos,
+    yaCargoAvisos,
+    actualizarFotosAviso
+  } = useAviso();
   const inputFotosRef = useRef(null);
+
+  useEffect(() => {
+    cargarAvisos();
+  }, [cargarAvisos]);
 
   const aviso = obtenerAvisoPorId(id);
 
@@ -24,8 +33,22 @@ export default function CargaFotografiasPage() {
     return [];
   });
 
+  useEffect(() => {
+    if (aviso && fotos.length === 0 && Array.isArray(aviso.fotos) && aviso.fotos.length > 0) {
+      setFotos(obtenerFotosEnriquecidasAviso(aviso));
+    }
+  }, [aviso?.id]);
+
   const [arrastrando, setArrastrando] = useState(false);
   const [notificacion, setNotificacion] = useState(null);
+
+  if (!aviso && !yaCargoAvisos) {
+    return (
+      <div className="page-container">
+        <p className="text-aux">Cargando fotografías...</p>
+      </div>
+    );
+  }
 
   if (!aviso) {
     return (

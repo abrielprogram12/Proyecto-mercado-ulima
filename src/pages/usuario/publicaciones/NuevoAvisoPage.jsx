@@ -30,7 +30,19 @@ export default function NuevoAvisoPage() {
   const esModoEdicion = Boolean(id);
   const navigate = useNavigate();
   const { usuarioActual } = useAuth();
-  const { obtenerAvisoPorId, crearAviso, editarAviso } = useAviso();
+  const {
+    obtenerAvisoPorId,
+    cargarAvisos,
+    yaCargoAvisos,
+    crearAviso,
+    editarAviso
+  } = useAviso();
+
+  useEffect(() => {
+    if (esModoEdicion) {
+      cargarAvisos();
+    }
+  }, [esModoEdicion, cargarAvisos]);
 
   const avisoOriginal = esModoEdicion ? obtenerAvisoPorId(id) : null;
 
@@ -61,6 +73,14 @@ export default function NuevoAvisoPage() {
       setFormData(FORMULARIO_VACIO);
     }
   }, [id, esModoEdicion, avisoOriginal?.id]);
+
+  if (esModoEdicion && !avisoOriginal && !yaCargoAvisos) {
+    return (
+      <div className="page-container">
+        <p className="text-aux">Cargando publicación...</p>
+      </div>
+    );
+  }
 
   if (esModoEdicion && !avisoOriginal) {
     return (

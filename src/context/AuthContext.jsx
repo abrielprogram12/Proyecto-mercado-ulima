@@ -1,4 +1,11 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useRef
+} from 'react';
 import { usuariosApi } from '../services/api';
 import {
   STORAGE_KEYS,
@@ -29,7 +36,10 @@ export function validarCorreoInstitucional(correo = '') {
 
 export function AuthProvider({ children }) {
   const [usuarios, setUsuarios] = useState([]);
-  const [cargandoUsuarios, setCargandoUsuarios] = useState(true);
+  const [cargandoUsuarios, setCargandoUsuarios] = useState(false);
+  const [yaCargoUsuarios, setYaCargoUsuarios] = useState(false);
+  const yaCargoRef = useRef(false);
+  const promesaCargaRef = useRef(null);
 
   const [usuarioActual, setUsuarioActual] = useState(() => {
     try {
@@ -45,19 +55,26 @@ export function AuthProvider({ children }) {
 
   const [intentosFallidos, setIntentosFallidos] = useState(0);
 
-  useEffect(() => {
-    let cancelado = false;
+  const cargarUsuarios = useCallback(async (forzar = false) => {
+    if (yaCargoRef.current && !forzar) {
+      return null;
+    }
+    if (promesaCargaRef.current && !forzar) {
+      return promesaCargaRef.current;
+    }
 
-    const cargarUsuarios = async () => {
+    const promesa = (async () => {
       try {
         setCargandoUsuarios(true);
         const lista = await usuariosApi.findAll();
-        if (!cancelado && Array.isArray(lista)) {
+        if (Array.isArray(lista)) {
+          yaCargoRef.current = true;
+          setYaCargoUsuarios(true);
           setUsuarios(lista);
           setUsuarioActual((sesionPrevia) => {
             if (!sesionPrevia) return null;
             const fresco = lista.find((u) => u.id === sesionPrevia.id);
-            if (!fresco) return null;
+            if (!fresco) return sesionPrevia;
             if (
               fresco.estadoCuenta === 'Bloqueado' ||
               fresco.estadoCuenta === 'Bloqueada'
@@ -66,19 +83,42 @@ export function AuthProvider({ children }) {
             }
             return fresco;
           });
+          return lista;
         }
+        return [];
       } catch (err) {
         console.error('Error cargando usuarios desde el API:', err);
+        return [];
       } finally {
-        if (!cancelado) setCargandoUsuarios(false);
+        promesaCargaRef.current = null;
+        setCargandoUsuarios(false);
       }
-    };
+    })();
 
-    cargarUsuarios();
-    return () => {
-      cancelado = true;
-    };
+    promesaCargaRef.current = promesa;
+    return promesa;
   }, []);
+
+  const refrescarUsuarioActual = useCallback(async () => {
+    if (!usuarioActual?.id) return null;
+    try {
+      const fresco = await usuariosApi.findOne(usuarioActual.id);
+      if (fresco) {
+        if (
+          fresco.estadoCuenta === 'Bloqueado' ||
+          fresco.estadoCuenta === 'Bloqueada'
+        ) {
+          setUsuarioActual(null);
+          return null;
+        }
+        setUsuarioActual(fresco);
+        return fresco;
+      }
+    } catch (err) {
+      console.error('Error refrescando usuario actual:', err);
+    }
+    return null;
+  }, [usuarioActual?.id]);
 
   useEffect(() => {
     try {
@@ -274,7 +314,18 @@ export function AuthProvider({ children }) {
   };
 
   const actualizarUsuarioPorId = async (id, cambios) => {
-    const objetivo = usuarios.find((u) => u.id === id);
+    let objetivo =
+      usuarios.find((u) => u.id === id) ||
+      (usuarioActual?.id === id ? usuarioActual : null);
+
+    if (!objetivo) {
+      try {
+        objetivo = await usuariosApi.findOne(id);
+      } catch {
+        objetivo = null;
+      }
+    }
+
     if (!objetivo) {
       return { ok: false, error: 'No se encontró el usuario.' };
     }
@@ -283,7 +334,9 @@ export function AuthProvider({ children }) {
     try {
       const actualizado = await usuariosApi.update(id, payload);
       setUsuarios((prev) =>
-        prev.map((u) => (u.id === id ? actualizado : u))
+        prev.some((u) => u.id === id)
+          ? prev.map((u) => (u.id === id ? actualizado : u))
+          : prev
       );
       if (usuarioActual?.id === id) {
         setUsuarioActual(actualizado);
@@ -385,7 +438,12 @@ export function AuthProvider({ children }) {
     }
 
     const correoLimpio = (correo || '').trim().toLowerCase();
-    const objetivo = usuarios.find((u) => u.correo.toLowerCase() === correoLimpio);
+    const lista = yaCargoRef.current
+      ? usuarios
+      : (await cargarUsuarios(true)) || [];
+    const objetivo = lista.find(
+      (u) => (u.correo || '').toLowerCase() === correoLimpio
+    );
 
     if (objetivo) {
       const res = await actualizarUsuarioPorId(objetivo.id, {
@@ -402,7 +460,10 @@ export function AuthProvider({ children }) {
 
   const obtenerUsuarioPorId = (id) => {
     if (!id) return null;
-    return usuarios.find((u) => u.id === id) || null;
+    const encontrado = usuarios.find((u) => u.id === id);
+    if (encontrado) return encontrado;
+    if (usuarioActual && usuarioActual.id === id) return usuarioActual;
+    return null;
   };
 
   return (
@@ -410,6 +471,9 @@ export function AuthProvider({ children }) {
       value={{
         usuarios,
         cargandoUsuarios,
+        yaCargoUsuarios,
+        cargarUsuarios,
+        refrescarUsuarioActual,
         setUsuarios,
         usuarioActual,
         rolActual,
