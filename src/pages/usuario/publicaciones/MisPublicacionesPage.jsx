@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useAviso } from '../../../context/AvisoContext';
@@ -19,11 +19,16 @@ export default function MisPublicacionesPage() {
   const { usuarioActual } = useAuth();
   const {
     avisos,
+    cargarAvisos,
     cambiarEstadoAviso,
     duplicarAvisoComoBorrador,
     eliminarAviso
   } = useAviso();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    cargarAvisos();
+  }, [cargarAvisos]);
 
   const [filtroEstado, setFiltroEstado] = useState('Todos');
   const [busqueda, setBusqueda] = useState('');

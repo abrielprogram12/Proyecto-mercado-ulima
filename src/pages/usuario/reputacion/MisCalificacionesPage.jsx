@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useAviso } from '../../../context/AvisoContext';
@@ -18,11 +18,16 @@ export default function MisCalificacionesPage() {
   const { obtenerAcuerdosDeUsuario } = useAcuerdo();
   const {
     calificaciones,
+    cargarCalificaciones,
     esVendedorConfiable,
     editarCalificacion,
     eliminarCalificacion
   } = useCalificacion();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    cargarCalificaciones();
+  }, [cargarCalificaciones]);
 
   const [pestanaActiva, setPestanaActiva] = useState('Emitidas');
   const [editandoId, setEditandoId] = useState(null);

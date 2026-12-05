@@ -1,4 +1,10 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useRef
+} from 'react';
 import { ofertasApi } from '../services/api';
 import {
   PLAZO_DIAS_OFERTA,
@@ -40,19 +46,29 @@ export function evaluarVencimientoOferta(oferta) {
 
 export function OfertaProvider({ children }) {
   const [ofertas, setOfertas] = useState([]);
-  const [cargandoOfertas, setCargandoOfertas] = useState(true);
+  const [cargandoOfertas, setCargandoOfertas] = useState(false);
+  const [yaCargoOfertas, setYaCargoOfertas] = useState(false);
+  const yaCargoRef = useRef(false);
+  const promesaCargaRef = useRef(null);
 
-  useEffect(() => {
-    let cancelado = false;
+  const cargarOfertas = useCallback(async (forzar = false) => {
+    if (yaCargoRef.current && !forzar) {
+      return null;
+    }
+    if (promesaCargaRef.current && !forzar) {
+      return promesaCargaRef.current;
+    }
 
-    const cargarOfertas = async () => {
+    const promesa = (async () => {
       try {
         setCargandoOfertas(true);
         const lista = await ofertasApi.findAll();
-        if (!cancelado && Array.isArray(lista)) {
+        if (Array.isArray(lista)) {
           const evaluadas = lista.map((item) => {
             if (item.estado === 'Vencida') return item;
-            const tieneFechaVencimientoExplicita = Boolean(item.fechaVencimiento);
+            const tieneFechaVencimientoExplicita = Boolean(
+              item.fechaVencimiento
+            );
             if (!tieneFechaVencimientoExplicita) {
               return {
                 ...item,
@@ -61,19 +77,23 @@ export function OfertaProvider({ children }) {
             }
             return evaluarVencimientoOferta(item);
           });
+          yaCargoRef.current = true;
+          setYaCargoOfertas(true);
           setOfertas(evaluadas);
+          return evaluadas;
         }
+        return [];
       } catch (err) {
         console.error('Error cargando ofertas desde el API:', err);
+        return [];
       } finally {
-        if (!cancelado) setCargandoOfertas(false);
+        promesaCargaRef.current = null;
+        setCargandoOfertas(false);
       }
-    };
+    })();
 
-    cargarOfertas();
-    return () => {
-      cancelado = true;
-    };
+    promesaCargaRef.current = promesa;
+    return promesa;
   }, []);
 
   const obtenerOfertaPorId = (id) => {
@@ -368,6 +388,8 @@ export function OfertaProvider({ children }) {
       value={{
         ofertas,
         cargandoOfertas,
+        yaCargoOfertas,
+        cargarOfertas,
         setOfertas,
         obtenerOfertaPorId,
         enviarOferta,

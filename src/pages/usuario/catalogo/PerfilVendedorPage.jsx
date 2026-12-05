@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useAviso } from '../../../context/AvisoContext';
@@ -15,14 +15,22 @@ import './catalogo.css';
 
 export default function PerfilVendedorPage() {
   const { id } = useParams();
-  const { obtenerUsuarioPorId, usuarioActual } = useAuth();
-  const { avisos } = useAviso();
-  const { calificaciones, esVendedorConfiable } = useCalificacion();
+  const { obtenerUsuarioPorId, usuarioActual, cargarUsuarios, yaCargoUsuarios } =
+    useAuth();
+  const { avisos, cargarAvisos } = useAviso();
+  const { calificaciones, cargarCalificaciones, esVendedorConfiable } =
+    useCalificacion();
   const { crearReporte } = useReporte();
 
   const [filtroAvisos, setFiltroAvisos] = useState('Todos');
   const [modalReporteAbierto, setModalReporteAbierto] = useState(false);
   const [notificacion, setNotificacion] = useState(null);
+
+  useEffect(() => {
+    cargarUsuarios();
+    cargarAvisos();
+    cargarCalificaciones();
+  }, [cargarUsuarios, cargarAvisos, cargarCalificaciones]);
 
   const vendedor = obtenerUsuarioPorId(id);
 
@@ -47,6 +55,14 @@ export default function PerfilVendedorPage() {
     if (!vendedor) return [];
     return calificaciones.filter((c) => c.receptorId === vendedor.id);
   }, [calificaciones, vendedor]);
+
+  if (!vendedor && !yaCargoUsuarios) {
+    return (
+      <div className="page-container">
+        <p className="text-aux">Cargando perfil del vendedor...</p>
+      </div>
+    );
+  }
 
   if (!vendedor) {
     return (

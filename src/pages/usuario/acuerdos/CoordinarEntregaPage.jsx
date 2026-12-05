@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useAcuerdo } from '../../../context/AcuerdoContext';
@@ -14,7 +14,15 @@ export default function CoordinarEntregaPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { usuarioActual, obtenerUsuarioPorId } = useAuth();
-  const { obtenerAcuerdoPorId, rolEnAcuerdo, estadoParaUsuario, proponerEncuentro, aceptarPropuesta } = useAcuerdo();
+  const {
+    obtenerAcuerdoPorId,
+    cargarAcuerdos,
+    yaCargoAcuerdos,
+    rolEnAcuerdo,
+    estadoParaUsuario,
+    proponerEncuentro,
+    aceptarPropuesta
+  } = useAcuerdo();
 
   const [punto, setPunto] = useState(usuarioActual?.puntoEncuentroPreferido || '');
   const [fechaIso, setFechaIso] = useState('');
@@ -23,8 +31,19 @@ export default function CoordinarEntregaPage() {
   const [errores, setErrores] = useState({});
   const [notificacion, setNotificacion] = useState(null);
 
+  useEffect(() => {
+    cargarAcuerdos();
+  }, [cargarAcuerdos]);
+
   const usuarioId = usuarioActual?.id;
   const acuerdo = obtenerAcuerdoPorId(id);
+  if (!acuerdo && !yaCargoAcuerdos) {
+    return (
+      <div className="page-container">
+        <p className="text-aux">Cargando acuerdo...</p>
+      </div>
+    );
+  }
   const rol = rolEnAcuerdo(acuerdo, usuarioId);
   if (!acuerdo || !rol) return <AcuerdoNoDisponible />;
 

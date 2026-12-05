@@ -1,4 +1,10 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useRef
+} from 'react';
 import { avisosApi } from '../services/api';
 import { obtenerFechaActual } from '../data/contratoDatos';
 import { useAuth } from './AuthContext';
@@ -8,29 +14,41 @@ const AvisoContext = createContext(null);
 export function AvisoProvider({ children }) {
   const { obtenerUsuarioPorId, actualizarUsuarioPorId } = useAuth();
   const [avisos, setAvisos] = useState([]);
-  const [cargandoAvisos, setCargandoAvisos] = useState(true);
+  const [cargandoAvisos, setCargandoAvisos] = useState(false);
+  const [yaCargoAvisos, setYaCargoAvisos] = useState(false);
+  const yaCargoRef = useRef(false);
+  const promesaCargaRef = useRef(null);
 
-  useEffect(() => {
-    let cancelado = false;
+  const cargarAvisos = useCallback(async (forzar = false) => {
+    if (yaCargoRef.current && !forzar) {
+      return null;
+    }
+    if (promesaCargaRef.current && !forzar) {
+      return promesaCargaRef.current;
+    }
 
-    const cargarAvisos = async () => {
+    const promesa = (async () => {
       try {
         setCargandoAvisos(true);
         const lista = await avisosApi.findAll();
-        if (!cancelado && Array.isArray(lista)) {
+        if (Array.isArray(lista)) {
+          yaCargoRef.current = true;
+          setYaCargoAvisos(true);
           setAvisos(lista);
+          return lista;
         }
+        return [];
       } catch (err) {
         console.error('Error cargando avisos desde el API:', err);
+        return [];
       } finally {
-        if (!cancelado) setCargandoAvisos(false);
+        promesaCargaRef.current = null;
+        setCargandoAvisos(false);
       }
-    };
+    })();
 
-    cargarAvisos();
-    return () => {
-      cancelado = true;
-    };
+    promesaCargaRef.current = promesa;
+    return promesa;
   }, []);
 
   const obtenerAvisoPorId = (id) => {
@@ -98,7 +116,14 @@ export function AvisoProvider({ children }) {
   };
 
   const editarAviso = async (id, cambios) => {
-    const actual = obtenerAvisoPorId(id);
+    let actual = obtenerAvisoPorId(id);
+    if (!actual) {
+      try {
+        actual = await avisosApi.findOne(id);
+      } catch {
+        actual = null;
+      }
+    }
     if (!actual) {
       return { ok: false, error: 'No se encontró el aviso que deseas editar.' };
     }
@@ -142,7 +167,14 @@ export function AvisoProvider({ children }) {
   };
 
   const cambiarEstadoAviso = async (id, nuevoEstado) => {
-    const actual = obtenerAvisoPorId(id);
+    let actual = obtenerAvisoPorId(id);
+    if (!actual) {
+      try {
+        actual = await avisosApi.findOne(id);
+      } catch {
+        actual = null;
+      }
+    }
     if (!actual) {
       return { ok: false, error: 'No se encontró el aviso solicitado.' };
     }
@@ -185,7 +217,10 @@ export function AvisoProvider({ children }) {
   };
 
   const retirarAvisosDeUsuario = async (vendedorId) => {
-    const delVendedor = avisos.filter(
+    const fuente = yaCargoRef.current
+      ? avisos
+      : (await cargarAvisos(true)) || [];
+    const delVendedor = fuente.filter(
       (a) => a.vendedorId === vendedorId && a.estado !== 'Retirado'
     );
     if (delVendedor.length === 0) return { ok: true };
@@ -320,6 +355,8 @@ export function AvisoProvider({ children }) {
       value={{
         avisos,
         cargandoAvisos,
+        yaCargoAvisos,
+        cargarAvisos,
         setAvisos,
         obtenerIdsFavoritosUsuario,
         obtenerAvisoPorId,

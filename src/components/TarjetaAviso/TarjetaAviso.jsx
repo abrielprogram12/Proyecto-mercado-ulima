@@ -27,7 +27,7 @@ export default function TarjetaAviso({
     ? esFavorito(usuarioActual.id, aviso.id)
     : false;
 
-  const vendedor = obtenerUsuarioPorId(aviso.vendedorId);
+  const vendedor = obtenerUsuarioPorId(aviso.vendedorId) || aviso.vendedor;
   const reputacionVendedor = vendedor?.reputacion;
 
   const handleClickCorazon = async (e) => {

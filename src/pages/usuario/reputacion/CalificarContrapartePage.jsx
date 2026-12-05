@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useAviso } from '../../../context/AvisoContext';
@@ -23,8 +23,14 @@ export default function CalificarContrapartePage() {
   const navigate = useNavigate();
   const { usuarioActual, obtenerUsuarioPorId } = useAuth();
   const { obtenerAvisoPorId } = useAviso();
-  const { obtenerAcuerdoPorId, marcarAcuerdoCalificado } = useAcuerdo();
-  const { calificaciones, publicarCalificacion } = useCalificacion();
+  const {
+    obtenerAcuerdoPorId,
+    cargarAcuerdos,
+    yaCargoAcuerdos,
+    marcarAcuerdoCalificado
+  } = useAcuerdo();
+  const { calificaciones, cargarCalificaciones, publicarCalificacion } =
+    useCalificacion();
 
   const [puntaje, setPuntaje] = useState(5);
   const [aspectos, setAspectos] = useState([
@@ -35,7 +41,20 @@ export default function CalificarContrapartePage() {
   const [errorPuntaje, setErrorPuntaje] = useState('');
   const [notificacion, setNotificacion] = useState(null);
 
+  useEffect(() => {
+    cargarAcuerdos();
+    cargarCalificaciones();
+  }, [cargarAcuerdos, cargarCalificaciones]);
+
   const acuerdo = obtenerAcuerdoPorId(id);
+
+  if (!acuerdo && !yaCargoAcuerdos) {
+    return (
+      <div className="page-container">
+        <p className="text-aux">Cargando acuerdo...</p>
+      </div>
+    );
+  }
 
   if (!acuerdo || !usuarioActual) {
     return (

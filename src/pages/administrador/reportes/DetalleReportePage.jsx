@@ -15,12 +15,18 @@ export default function DetalleReportePage() {
   const navigate = useNavigate();
   const {
     obtenerReportePorId,
+    cargarReportes,
+    yaCargoReportes,
     obtenerReportesDeUsuario,
     resolverReporte,
     descartarReporte
   } = useReporte();
   const { usuarios, bloquearCuentaUsuario } = useAuth();
   const { avisos, editarAviso, retirarAvisosDeUsuario } = useAviso();
+
+  useEffect(() => {
+    cargarReportes();
+  }, [cargarReportes]);
 
   const reporte = obtenerReportePorId(id);
 
@@ -35,6 +41,14 @@ export default function DetalleReportePage() {
       setNotaBitacora(reporte.notaBitacora || '');
     }
   }, [reporte?.id]);
+
+  if (!reporte && !yaCargoReportes) {
+    return (
+      <div className="page-container">
+        <p className="text-aux">Cargando reporte...</p>
+      </div>
+    );
+  }
 
   if (!reporte) {
     return (
@@ -56,23 +70,28 @@ export default function DetalleReportePage() {
     );
   }
 
-  const usuarioReportado = usuarios.find(
-    (u) => u.id === reporte.usuarioReportadoId
-  ) || {
-    id: reporte.usuarioReportadoId,
-    nombres: reporte.usuarioReportadoNombre || 'Usuario reportado',
-    apellidos: '',
-    correo: '',
-    carrera: '',
-    reputacion: reporte.usuarioReportadoReputacion ?? 0,
-    reportesAcumulados: reporte.usuarioReportadoReportes ?? 1,
-    acuerdosCerrados: reporte.usuarioReportadoAcuerdos ?? 0,
-    estadoCuenta: 'Con reportes'
-  };
+  const usuarioReportado =
+    usuarios.find((u) => u.id === reporte.usuarioReportadoId) ||
+    (reporte.usuarioReportado
+      ? {
+          ...reporte.usuarioReportado,
+          reportesAcumulados: reporte.usuarioReportadoReportes ?? 1
+        }
+      : {
+          id: reporte.usuarioReportadoId,
+          nombres: reporte.usuarioReportadoNombre || 'Usuario reportado',
+          apellidos: '',
+          correo: '',
+          carrera: '',
+          reputacion: reporte.usuarioReportadoReputacion ?? 0,
+          reportesAcumulados: reporte.usuarioReportadoReportes ?? 1,
+          acuerdosCerrados: reporte.usuarioReportadoAcuerdos ?? 0,
+          estadoCuenta: 'Con reportes'
+        });
 
   const avisoAsociado =
     reporte.tipo === 'Aviso'
-      ? avisos.find((a) => a.id === reporte.elementoId)
+      ? avisos.find((a) => a.id === reporte.elementoId) || reporte.aviso
       : null;
 
   const portadaUrl = obtenerPortadaAviso(

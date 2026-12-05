@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { CARRERAS_ULIMA, CICLOS_ULIMA } from '../../../data/contratoDatos';
@@ -10,9 +10,18 @@ import ResumenPerfilCuenta from './ResumenPerfilCuenta';
 import './cuenta.css';
 
 export default function MiCuentaPage() {
-  const { usuarioActual, actualizarDatosCuenta, cambiarPassword, logout } =
-    useAuth();
+  const {
+    usuarioActual,
+    refrescarUsuarioActual,
+    actualizarDatosCuenta,
+    cambiarPassword,
+    logout
+  } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    refrescarUsuarioActual();
+  }, [refrescarUsuarioActual]);
 
   const [datos, setDatos] = useState({
     nombres: usuarioActual?.nombres || '',

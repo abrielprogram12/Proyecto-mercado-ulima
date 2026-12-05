@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useReporte } from '../../../context/ReporteContext';
 import BadgeEstado from '../../../components/BadgeEstado/BadgeEstado';
@@ -8,7 +8,16 @@ import '../admin.css';
 
 export default function BandejaReportesPage() {
   const navigate = useNavigate();
-  const { reportes, iniciarRevision, obtenerConteosReportes } = useReporte();
+  const {
+    reportes,
+    cargarReportes,
+    iniciarRevision,
+    obtenerConteosReportes
+  } = useReporte();
+
+  useEffect(() => {
+    cargarReportes();
+  }, [cargarReportes]);
 
   const [tabEstado, setTabEstado] = useState('Todos');
   const [busqueda, setBusqueda] = useState('');

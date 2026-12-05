@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useAviso } from '../../../context/AvisoContext';
@@ -18,16 +18,28 @@ import './catalogo.css';
 export default function DetalleAvisoUsuarioPage() {
   const { id } = useParams();
   const { usuarioActual, obtenerUsuarioPorId } = useAuth();
-  const { obtenerAvisoPorId, avisos, toggleFavorito, esFavorito } = useAviso();
-  const { ofertas, enviarOferta, retirarOferta } = useOferta();
+  const {
+    obtenerAvisoPorId,
+    avisos,
+    cargarAvisos,
+    yaCargoAvisos,
+    toggleFavorito,
+    esFavorito
+  } = useAviso();
+  const { ofertas, cargarOfertas, enviarOferta, retirarOferta } = useOferta();
   const { crearReporte } = useReporte();
 
   const [modalOfertaAbierto, setModalOfertaAbierto] = useState(false);
   const [modalReporteAbierto, setModalReporteAbierto] = useState(false);
   const [notificacion, setNotificacion] = useState(null);
 
+  useEffect(() => {
+    cargarAvisos();
+    cargarOfertas();
+  }, [cargarAvisos, cargarOfertas]);
+
   const aviso = obtenerAvisoPorId(id);
-  const vendedor = obtenerUsuarioPorId(aviso?.vendedorId);
+  const vendedor = obtenerUsuarioPorId(aviso?.vendedorId) || aviso?.vendedor;
 
   const esPropioAviso = Boolean(
     usuarioActual && aviso && aviso.vendedorId === usuarioActual.id
@@ -56,6 +68,14 @@ export default function DetalleAvisoUsuarioPage() {
       )
       .slice(0, 3);
   }, [avisos, aviso]);
+
+  if (!aviso && !yaCargoAvisos) {
+    return (
+      <div className="page-container">
+        <p className="text-aux">Cargando publicación...</p>
+      </div>
+    );
+  }
 
   if (!aviso) {
     return (

@@ -1,4 +1,10 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useRef
+} from 'react';
 import { calificacionesApi } from '../services/api';
 import {
   PLAZO_DIAS_EDICION_CALIFICACION,
@@ -23,29 +29,42 @@ function actualizarVigenciaCalificacion(calificacion) {
 export function CalificacionProvider({ children }) {
   const { actualizarUsuarioPorId } = useAuth();
   const [calificaciones, setCalificaciones] = useState([]);
-  const [cargandoCalificaciones, setCargandoCalificaciones] = useState(true);
+  const [cargandoCalificaciones, setCargandoCalificaciones] = useState(false);
+  const [yaCargoCalificaciones, setYaCargoCalificaciones] = useState(false);
+  const yaCargoRef = useRef(false);
+  const promesaCargaRef = useRef(null);
 
-  useEffect(() => {
-    let cancelado = false;
+  const cargarCalificaciones = useCallback(async (forzar = false) => {
+    if (yaCargoRef.current && !forzar) {
+      return null;
+    }
+    if (promesaCargaRef.current && !forzar) {
+      return promesaCargaRef.current;
+    }
 
-    const cargarCalificaciones = async () => {
+    const promesa = (async () => {
       try {
         setCargandoCalificaciones(true);
         const lista = await calificacionesApi.findAll();
-        if (!cancelado && Array.isArray(lista)) {
-          setCalificaciones(lista.map(actualizarVigenciaCalificacion));
+        if (Array.isArray(lista)) {
+          const procesadas = lista.map(actualizarVigenciaCalificacion);
+          yaCargoRef.current = true;
+          setYaCargoCalificaciones(true);
+          setCalificaciones(procesadas);
+          return procesadas;
         }
+        return [];
       } catch (err) {
         console.error('Error cargando calificaciones desde el API:', err);
+        return [];
       } finally {
-        if (!cancelado) setCargandoCalificaciones(false);
+        promesaCargaRef.current = null;
+        setCargandoCalificaciones(false);
       }
-    };
+    })();
 
-    cargarCalificaciones();
-    return () => {
-      cancelado = true;
-    };
+    promesaCargaRef.current = promesa;
+    return promesa;
   }, []);
 
   const esVendedorConfiable = (acuerdosCerrados = 0, promedio = 0) => {
@@ -223,6 +242,8 @@ export function CalificacionProvider({ children }) {
       value={{
         calificaciones,
         cargandoCalificaciones,
+        yaCargoCalificaciones,
+        cargarCalificaciones,
         setCalificaciones,
         esVendedorConfiable,
         publicarCalificacion,

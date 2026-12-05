@@ -12,7 +12,11 @@ import './catalogo.css';
 
 export default function CatalogoPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { avisos } = useAviso();
+  const { avisos, cargarAvisos } = useAviso();
+
+  useEffect(() => {
+    cargarAvisos();
+  }, [cargarAvisos]);
 
   const qParam = searchParams.get('q') || '';
   const catParam = searchParams.get('categoria') || '';
